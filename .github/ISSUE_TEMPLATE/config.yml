@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: The article is bad in Readability.js too
+    url: https://github.com/mozilla/readability/issues
+    about: readerly ports what Mozilla releases.
+  - name: Vulnerabilities
+    url: https://github.com/jenaiz/readerly/security/advisories/new
+    about: Please report them in private.

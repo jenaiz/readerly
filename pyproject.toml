@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "readerly"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Python port of Mozilla's Readability.js: extract the main content of a web page"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,8 +13,9 @@ license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Jesús Navarrete" }]
 keywords = ["readability", "reader-mode", "article-extraction", "html", "content-extraction"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -27,9 +28,10 @@ dependencies = ["lxml>=5.3"]
 [project.urls]
 Repository = "https://github.com/jenaiz/readerly"
 Issues = "https://github.com/jenaiz/readerly/issues"
+Changelog = "https://github.com/jenaiz/readerly/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/LICENSE", "/NOTICE", "/README.md"]
+include = ["/src", "/tests", "/LICENSE", "/NOTICE", "/README.md", "/CHANGELOG.md"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/readerly"]
@@ -73,4 +75,9 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
     "types-lxml>=2026.2.16",
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.8.3",
+    "mkdocstrings[python]>=1.0.8",
 ]
