@@ -25,7 +25,6 @@ PAGES = {path.stem: path for path in sorted((HERE / "pages").glob("*.html"))} | 
     f"mozilla-{path.parent.name}": path
     for path in sorted(UPSTREAM_PAGES.glob("*/source.html"))
 }
-UPSTREAM_VERSION = "0.6.0"
 PROCESSES = 4
 
 
@@ -68,8 +67,10 @@ def reference() -> dict[str, Any]:
 
 
 def test_reference_is_the_pinned_version(reference: dict[str, Any]) -> None:
-    package = HERE / "node_modules/@mozilla/readability/package.json"
-    assert json.loads(package.read_text("utf-8"))["version"] == UPSTREAM_VERSION
+    installed = HERE / "node_modules/@mozilla/readability/package.json"
+    package = json.loads((HERE / "package.json").read_text("utf-8"))
+    version = json.loads(installed.read_text("utf-8"))["version"]
+    assert version == package["dependencies"]["@mozilla/readability"]
 
 
 def test_reference_extracts_the_article(reference: dict[str, Any]) -> None:
