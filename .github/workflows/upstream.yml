@@ -49,12 +49,12 @@ jobs:
         if: failure() && steps.check.outputs.latest
         env:
           LATEST: ${{ steps.check.outputs.latest }}
-        run: |
+        run: | # zizmor: ignore[adhoc-packages]
           python -m pip install --quiet "uv==$UV_VERSION"
           uv sync --locked --quiet
           uv run --frozen python tests/conformance/fetch.py
           cd tests/parity
           # A release that is not pinned yet cannot be in the lockfile.
-          npm install --ignore-scripts --save-exact "@mozilla/readability@$LATEST" # zizmor: ignore[adhoc-packages]
+          npm install --ignore-scripts --save-exact "@mozilla/readability@$LATEST"
           cd ../..
           READERLY_REQUIRE_PARITY=1 uv run --frozen pytest tests/parity/test_parity.py -v --tb=no -r N
