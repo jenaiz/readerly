@@ -42,6 +42,13 @@ from readerly._dom import (
     ParentNode,
     Text,
 )
+from readerly._improvements import (
+    find_lazy_images,
+    is_too_little,
+    skip_junk_images,
+    unwrap_headings,
+    whole_page,
+)
 from readerly._parser import parse_document, reparsed_children
 from readerly._url import resolve
 
@@ -144,6 +151,13 @@ class Readability:
     - `disable_json_ld`: do not read the metadata in JSON-LD.
     - `allowed_video_regex`: the videos to keep.
     - `link_density_modifier`: added to the link density that is allowed.
+
+    These are not in Readability.js, and change its result if they are on:
+
+    - `unwrap_headings`: keep the headings that are alone in a box, as in Wikipedia.
+    - `skip_junk_images`: remove tracking pixels and spacers.
+    - `find_lazy_images`: find the address of more images that load with a script.
+    - `use_whole_page`: if almost nothing is found, return the page without its menus.
     """
 
     FLAG_STRIP_UNLIKELYS = 0x1
@@ -336,6 +350,10 @@ class Readability:
         disable_json_ld: bool = False,
         allowed_video_regex: re.Pattern[str] | None = None,
         link_density_modifier: float = 0,
+        unwrap_headings: bool = False,
+        skip_junk_images: bool = False,
+        find_lazy_images: bool = False,
+        use_whole_page: bool = False,
     ) -> None:
         self._doc = html if isinstance(html, Document) else parse_document(html, url)
         self._articleTitle = ""
@@ -357,6 +375,12 @@ class Readability:
         self._disableJSONLD = disable_json_ld
         self._allowedVideoRegex = allowed_video_regex or self.REGEXPS["videos"]
         self._linkDensityModifier = link_density_modifier
+
+        # Options that upstream does not have
+        self._unwrapHeadings = unwrap_headings
+        self._skipJunkImages = skip_junk_images
+        self._findLazyImages = find_lazy_images
+        self._useWholePage = use_whole_page
 
         # Start with all flags set
         self._flags = (
@@ -381,6 +405,9 @@ class Readability:
 
     def _postProcessContent(self, articleContent: Element) -> None:
         """Run any post-process modifications to article content as necessary."""
+        if self._skipJunkImages:
+            skip_junk_images(articleContent)
+
         # Readability cannot open relative uris so we convert them to absolute uris.
         self._fixRelativeUris(articleContent)
 
@@ -679,6 +706,9 @@ class Readability:
         """Prepare the article node for display. Clean out any inline styles,
         iframes, forms, strip extraneous <p> tags, etc.
         """
+        if self._unwrapHeadings:
+            unwrap_headings(articleContent)
+
         self._cleanStyles(articleContent)
 
         # Check for data tables before we continue, to avoid removing items in
@@ -2157,6 +2187,23 @@ class Readability:
             )
         )
 
+    def _wholePageIfBetter(
+        self, articleContent: Element | None, body: Element
+    ) -> Element | None:
+        whole = whole_page(body, articleContent)
+        if not is_too_little(articleContent, whole):
+            return articleContent
+        self._cleanStyles(whole)
+        self._fixLazyImages(whole)
+        page = self._doc.createElement("DIV")
+        page.setAttribute("id", "readability-page-1")
+        page.setAttribute("class", "page")
+        while whole.firstChild:
+            page.appendChild(whole.firstChild)
+        content = self._doc.createElement("DIV")
+        content.appendChild(page)
+        return content
+
     def parse(self) -> Article | None:
         """Run readability.
 
@@ -2187,11 +2234,21 @@ class Readability:
 
         self._prepDocument()
 
+        if self._findLazyImages:
+            find_lazy_images(self._doc)
+
         metadata = self._getArticleMetadata(jsonLd)
         self._metadata = metadata
         self._articleTitle = metadata["title"] or ""
 
+        body = self._doc.body
+        copy = None
+        if self._useWholePage and body:
+            copy = self._doc.createElement("body")
+            copy.replaceChildren(reparsed_children(body))
         articleContent = self._grabArticle()
+        if copy is not None:
+            articleContent = self._wholePageIfBetter(articleContent, copy)
         if not articleContent:
             return None
 

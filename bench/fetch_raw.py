@@ -54,6 +54,12 @@ def main(corpus: Path, out: Path, size: int) -> None:
             (out / "html" / f"{key}.html").write_text(html, encoding="utf-8")
             kept[key] = url
     (out / "urls.json").write_text(json.dumps(kept))
+    # The pages may have changed since they were annotated: good enough to compare two
+    # results, but not to say how good one is.
+    for name in ("truth", "truth_struct", "meta"):
+        if (corpus / f"{name}.json").exists():
+            data = json.loads((corpus / f"{name}.json").read_text())
+            (out / f"{name}.json").write_text(json.dumps({k: data[k] for k in kept}))
     print(len(kept), "of", len(sample), "pages")
 
 

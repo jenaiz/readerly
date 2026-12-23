@@ -56,3 +56,42 @@ Pages where readerly gives exactly the result of Readability.js, field by field:
 The times are from one laptop with other work running. WebMainBench has HTML that a
 browser wrote back; the last row has the source of 202 of its pages. In the 16 that
 differ there, the text is almost the same: the F1 of its words is 0.97 or more.
+
+## Options of readerly
+
+`options.py` compares readerly with and without its own options, metric by metric:
+
+    python build_webmainbench.py webmainbench.jsonl OTHER_SAMPLE 1000 CORPUS...
+    python options.py CORPUS unwrap_headings skip_junk_images,use_whole_page
+
+The options were written with one sample of WebMainBench. The second one was used to
+check them, and made the rules for images stricter. The third one was only used for
+the final numbers: after seeing it one option was dropped, and no rule was changed. Each
+has 1000 pages. Changes with the
+four options together:
+
+| | first | second | third |
+|---|---|---|---|
+| F1 of the text | +0.0059 | +0.0037 | +0.0066 |
+| F1, articles | +0.0043 | +0.0013 | +0.0023 |
+| F1, other pages | +0.0076 | +0.0060 | +0.0107 |
+| headings, recall | +0.0117 | +0.0083 | +0.0063 |
+| headings, precision | +0.0026 | +0.0030 | **-0.0013** |
+| images, recall | +0.0005 | +0.0058 | +0.0067 |
+| images, precision | +0.0015 | +0.0014 | **-0.0060** |
+
+No other metric gets worse, and nothing changes in Zyte. It takes 9 ms more per page,
+almost all because of `use_whole_page`. One by one, in the three samples:
+
+- `use_whole_page`: the text is better in 29 pages and worse in 4. It costs up to 0.0011
+  of the precision of the headings.
+- `unwrap_headings`: better in 7 pages and worse in none.
+- `skip_junk_images`: the precision of the images goes up between 0.0015 and 0.0074. The
+  recall goes down up to 0.0017, mostly because of pages whose annotated content has
+  tracking pixels in it.
+- `find_lazy_images`: up to 0.0072 more recall and 0.0127 less precision. This corpus has
+  the HTML of a browser, with most images already loaded. In 442 pages as servers send
+  them it finds 6 images in 3 pages that had none; the six are of the article.
+
+Joining the articles that are split in several boxes was tried and left out: with the
+pages that were not used to write it, one was better and one worse.
