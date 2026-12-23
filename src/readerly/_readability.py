@@ -43,9 +43,10 @@ from readerly._dom import (
     Text,
 )
 from readerly._improvements import (
+    choose_page,
     find_lazy_images,
-    is_too_little,
     skip_junk_images,
+    skip_repeated_images,
     unwrap_headings,
     whole_page,
 )
@@ -156,8 +157,10 @@ class Readability:
 
     - `unwrap_headings`: keep the headings that are alone in a box, as in Wikipedia.
     - `skip_junk_images`: remove tracking pixels and spacers.
+    - `skip_repeated_images`: keep one of the copies of an image for several screens.
     - `find_lazy_images`: find the address of more images that load with a script.
-    - `use_whole_page`: if almost nothing is found, return the page without its menus.
+    - `use_whole_page`: if almost nothing is found, or only the menus, return the page
+      without its menus.
     """
 
     FLAG_STRIP_UNLIKELYS = 0x1
@@ -352,6 +355,7 @@ class Readability:
         link_density_modifier: float = 0,
         unwrap_headings: bool = False,
         skip_junk_images: bool = False,
+        skip_repeated_images: bool = False,
         find_lazy_images: bool = False,
         use_whole_page: bool = False,
     ) -> None:
@@ -379,6 +383,7 @@ class Readability:
         # Options that upstream does not have
         self._unwrapHeadings = unwrap_headings
         self._skipJunkImages = skip_junk_images
+        self._skipRepeatedImages = skip_repeated_images
         self._findLazyImages = find_lazy_images
         self._useWholePage = use_whole_page
 
@@ -407,6 +412,8 @@ class Readability:
         """Run any post-process modifications to article content as necessary."""
         if self._skipJunkImages:
             skip_junk_images(articleContent)
+        if self._skipRepeatedImages:
+            skip_repeated_images(articleContent)
 
         # Readability cannot open relative uris so we convert them to absolute uris.
         self._fixRelativeUris(articleContent)
@@ -2191,8 +2198,9 @@ class Readability:
         self, articleContent: Element | None, body: Element
     ) -> Element | None:
         whole = whole_page(body, articleContent)
-        if not is_too_little(articleContent, whole):
-            return articleContent
+        chosen = choose_page(articleContent, whole, self._charThreshold)
+        if chosen is not whole:
+            return chosen
         self._cleanStyles(whole)
         self._fixLazyImages(whole)
         page = self._doc.createElement("DIV")

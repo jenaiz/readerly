@@ -64,26 +64,34 @@ differ there, the text is almost the same: the F1 of its words is 0.97 or more.
     python build_webmainbench.py webmainbench.jsonl OTHER_SAMPLE 1000 CORPUS...
     python options.py CORPUS unwrap_headings skip_junk_images,use_whole_page
 
-The options were written with one sample of WebMainBench. The second one was used to
-check them, and made the rules for images stricter. The third one was only used for
-the final numbers: after seeing it one option was dropped, and no rule was changed. Each
-has 1000 pages. Changes with the four options together:
+There are five samples of WebMainBench, of 1000 pages each. The first four were used to
+write the options and to correct them. The fifth one is only for the final numbers: no
+rule of the text was changed after seeing it. In `skip_repeated_images` it did show that
+"28x" can be the number of a photo and not a size, and that was corrected. Changes with
+the five options together:
 
-| | first | second | third |
-|---|---|---|---|
-| F1 of the text | +0.0059 | +0.0037 | +0.0066 |
-| F1, articles | +0.0043 | +0.0013 | +0.0023 |
-| F1, other pages | +0.0076 | +0.0060 | +0.0107 |
-| headings, recall | +0.0117 | +0.0083 | +0.0063 |
-| headings, precision | +0.0026 | +0.0030 | **-0.0013** |
-| images, recall | +0.0005 | +0.0058 | +0.0067 |
-| images, precision | +0.0015 | +0.0014 | **-0.0060** |
+| | first | second | third | fourth | fifth |
+|---|---|---|---|---|---|
+| F1 of the text | +0.0096 | +0.0075 | +0.0082 | +0.0080 | +0.0095 |
+| F1, articles | +0.0040 | +0.0014 | +0.0022 | +0.0026 | +0.0071 |
+| F1, other pages | +0.0162 | +0.0135 | +0.0143 | +0.0150 | +0.0138 |
+| headings, recall | +0.0138 | +0.0107 | +0.0076 | +0.0083 | +0.0111 |
+| headings, precision | **-0.0016** | +0.0048 | +0.0006 | +0.0007 | **-0.0003** |
+| images, recall | +0.0066 | +0.0058 | +0.0067 | +0.0024 | **-0.0008** |
+| images, precision | +0.0030 | +0.0018 | **-0.0012** | +0.0009 | **-0.0130** |
 
-No other metric gets worse, and nothing changes in Zyte. It takes 9 ms more per page,
-almost all because of `use_whole_page`. One by one, in the three samples:
+No other metric gets worse, and nothing changes in Zyte. It takes about 14 ms more per
+page, almost all because of `use_whole_page`. One by one:
 
-- `use_whole_page`: the text is better in 29 pages and worse in 4. It costs up to 0.0011
-  of the precision of the headings.
+- `use_whole_page`: in the five samples, the text is better in 87 pages and worse in 14. It
+  costs up to 0.0029 of the precision of the headings. Until 0.2.0 it did nothing when
+  what Readability.js found was the menus, as in the videos of welt.de and bild.de. Those
+  pages are not in the samples; `tests/test_improvements.py` has small ones like them.
+- `skip_repeated_images`: it removes 28 copies in 13 of the 5000 pages, and none of the
+  annotated images is lost. The scores do not change, because they count each image once.
+
+The other three were measured in the first three samples:
+
 - `unwrap_headings`: better in 7 pages and worse in none.
 - `skip_junk_images`: the precision of the images goes up between 0.0015 and 0.0074. The
   recall goes down up to 0.0017, mostly because of pages whose annotated content has

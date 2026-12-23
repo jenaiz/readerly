@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
-from readerly._dom import Document, Element, Node, ParentNode
+from readerly._dom import Document, Element, Node, ParentNode, Text
 
 HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 MEDIA = (
@@ -54,19 +54,32 @@ def ancestors(node: Node) -> Iterator[Element]:
         parent = parent.parentNode
 
 
-def remove_with_empty_parents(node: Element, root: ParentNode) -> None:
-    parent = node.parentNode
-    node.remove()
-    while (
-        isinstance(parent, Element)
-        and parent is not root
-        and parent.tagName not in ("TD", "TH", "BODY")
-        and parent.parentNode is not None
-        and not parent.textContent.strip()
-        and not parent.getElementsByTagName(*MEDIA)
-    ):
-        parent, empty = parent.parentNode, parent
-        empty.remove()
+def _is_empty(node: ParentNode) -> bool:
+    """Whether there is no text or image in a node. It stops at the first one."""
+    return not any(
+        child.localName in MEDIA
+        if isinstance(child, Element)
+        else isinstance(child, Text) and child.data.strip()
+        for child in node.descendants()
+    )
+
+
+def remove_with_empty_parents(nodes: Iterable[Element], root: ParentNode) -> None:
+    """Remove some nodes, and then the boxes that are left with nothing."""
+    removed = list(nodes)
+    while removed:
+        parents = dict.fromkeys(node.parentNode for node in removed)
+        for node in removed:
+            node.remove()
+        removed = [
+            parent
+            for parent in parents
+            if isinstance(parent, Element)
+            and parent is not root
+            and parent.tagName not in ("TD", "TH", "BODY")
+            and parent.parentNode is not None
+            and _is_empty(parent)
+        ]
 
 
 # unwrap_headings
@@ -130,9 +143,67 @@ def _is_smaller(image: Element, pixels: int) -> bool:
 
 def skip_junk_images(root: ParentNode) -> None:
     """Remove tracking pixels and spacers."""
-    for image in root.getElementsByTagName("img"):
-        if _is_smaller(image, 3) or _JUNK_IMAGE.search(_file_name(image)):
-            remove_with_empty_parents(image, root)
+    junk = [
+        image
+        for image in root.getElementsByTagName("img")
+        if _is_smaller(image, 3) or _JUNK_IMAGE.search(_file_name(image))
+    ]
+    remove_with_empty_parents(junk, root)
+
+
+# skip_repeated_images
+
+# The parts of an address that only say the size or the crop of the image.
+_SIZE = re.compile(
+    r"(?:[-_@,]|(?<=/))(?:[wh]\d{2,4}|\d{2,4}x\d{2,4}|\d{3,4}x|[1-4]x|r\d\.\d+|q\d{2,3}"
+    r"|fp[xy]\d+(?:\.\d+)?|ci\d+x\d+|scaled)(?![A-Za-z0-9])"
+    r"|(?<=[?&])(?:w|h|width|height|q|quality|dpr|fit|crop|resize|size)=[^&]*",
+    re.ASCII,
+)
+_WIDTH = re.compile(r"(?:[-_@,/]w?|[?&]w(?:idth)?=)(\d{2,4})(?:x\d*)?(?![A-Za-z0-9])")
+
+
+def _is_larger(image: Element, other: Element) -> bool:
+    """Whether an image is larger, by its attributes or else by its address."""
+    widths = [_side(image, "width"), _side(other, "width")]
+    if float("inf") in widths:
+        found = [_WIDTH.findall(i.getAttribute("src") or "") for i in (image, other)]
+        if not all(found):
+            return False
+        widths = [float(numbers[-1]) for numbers in found]
+    return widths[0] > widths[1]
+
+
+def skip_repeated_images(root: ParentNode) -> None:
+    """Of the copies of an image for several screens, keep only the largest.
+
+    Some sites have one for computers and one for phones, and hide one of them with
+    CSS. They have the same description, the same address except for the size, and no
+    text between them.
+    """
+    seen: dict[tuple[str, str], Element] = {}
+    repeated: list[Element] = []
+    for node in root.descendants():
+        if isinstance(node, Text) and node.textContent.strip():
+            seen.clear()
+        if not isinstance(node, Element) or node.localName != "img":
+            continue
+        source = (node.getAttribute("src") or "").strip()
+        if not source or source.startswith("data:"):
+            continue
+        address, sizes = _SIZE.subn("", source)
+        if not sizes and not 100 <= _side(node, "width") < float("inf"):
+            continue  # it can be an icon or an emoji, which are repeated on purpose
+        key = address, (node.getAttribute("alt") or "").strip()
+        other = seen.get(key)
+        if other is None:
+            seen[key] = node
+        elif _is_larger(node, other):
+            seen[key] = node
+            repeated.append(other)
+        else:
+            repeated.append(node)
+    remove_with_empty_parents(repeated, root)
 
 
 # find_lazy_images
@@ -190,6 +261,10 @@ def find_lazy_images(doc: Document) -> None:
 
 _WHOLE_RATIO = 0.25
 _WHOLE_MAX = 250
+# How much of an article full of menus the whole page has to keep to replace it; less
+# if there is a paragraph to read.
+_WHOLE_ENOUGH = 0.4
+_WHOLE_ENOUGH_PROSE = 0.2
 _NOT_CONTENT = (
     "nav",
     "footer",
@@ -222,6 +297,37 @@ _PAGE_JUNK_IMAGE = re.compile(
 )
 _AVATAR = re.compile(r"\bavatar\b", re.IGNORECASE)
 _BLOCKS = ("header", "div", "section", "ul", "ol", "dl", "table", "p", "form")
+_MENU_ROLES = frozenset(["navigation", "menu", "menubar"])
+_SKIP_LINK = re.compile(r"\bskip-?(?:links?|nav|to)\b", re.IGNORECASE)
+
+
+def _is_menu(node: Element) -> bool:
+    return node.tagName == "NAV" or node.getAttribute("role") in _MENU_ROLES
+
+
+def _is_skip_link(link: Element) -> bool:
+    """Whether it is a "skip to content", for those who read with the keyboard."""
+    address = link.getAttribute("href") or ""
+    name = f"{link.className} {link.id}".replace("_", "-")
+    return address.startswith("#") and bool(_SKIP_LINK.search(name))
+
+
+def _is_link_list(node: Element) -> bool:
+    return (
+        link_length(node) > len(text_of(node)) * 0.6
+        and len(node.getElementsByTagName("a")) > 2
+    )
+
+
+def _menus(root: Element) -> list[Element]:
+    """The menus of a page, without the ones inside other menus."""
+    found = [n for n in root.descendants() if isinstance(n, Element) and _is_menu(n)]
+    return [menu for menu in found if not any(map(_is_menu, ancestors(menu)))]
+
+
+def remove_menus(root: Element) -> None:
+    skip_links = filter(_is_skip_link, root.getElementsByTagName("a"))
+    remove_with_empty_parents([*_menus(root), *skip_links], root)
 
 
 def whole_page(body: Element, article: Element | None) -> Element:
@@ -231,26 +337,26 @@ def whole_page(body: Element, article: Element | None) -> Element:
     """
     for node in body.getElementsByTagName(*_NOT_CONTENT):
         node.remove()
+    remove_menus(body)
     for node in body.getElementsByTagName(*_BLOCKS):
         name = f"{node.className} {node.id}".replace("_", "-")
-        length = len(text_of(node))
-        if (
-            _COMMENTS.search(name)
-            or (length < 1000 and _BOILERPLATE.search(name))
-            or (
-                link_length(node) > length * 0.6
-                and len(node.getElementsByTagName("a")) > 2
-            )
+        if _COMMENTS.search(name) or (
+            _BOILERPLATE.search(name) and len(text_of(node)) < 1000
         ):
+            node.remove()
+    # The inner ones first: the links of a box are no reason to remove the page.
+    for node in reversed(body.getElementsByTagName(*_BLOCKS)):
+        if _is_link_list(node):
             node.remove()
     skip_junk_images(body)
     images = body.getElementsByTagName("img")
     names = Counter(map(_file_name, images))
     found = article.getElementsByTagName("img") if article else []
-    sources = {image.src for image in found}
+    sources = {image.getAttribute("src") for image in found}
+    junk: list[Element] = []
     for image in images:
         name = _file_name(image)
-        if image.src in sources:
+        if image.getAttribute("src") in sources:
             continue
         if (
             names[name] > 1  # icons are used more than once
@@ -259,7 +365,8 @@ def whole_page(body: Element, article: Element | None) -> Element:
             or _PAGE_JUNK_IMAGE.search(name)
             or any(_AVATAR.search(parent.className) for parent in ancestors(image))
         ):
-            remove_with_empty_parents(image, body)
+            junk.append(image)
+    remove_with_empty_parents(junk, body)
     _remove_lonely_headings(body)
     return body
 
@@ -277,12 +384,37 @@ def _remove_lonely_headings(body: Element) -> None:
                 last = None
         elif (
             last is not None
+            and isinstance(node, Text)
             and node.textContent.strip()
             and all(parent is not last for parent in ancestors(node))
         ):
             last = None
     if last is not None:
         last.remove()
+
+
+def choose_page(
+    article: Element | None, whole: Element, threshold: int
+) -> Element | None:
+    """The article, or the whole page if the page was not an article.
+
+    When Readability.js finds less than `threshold` characters, it ends up taking all
+    of the page, and what makes it long are the menus.
+    """
+    if article is None or not (menus := _menus(article)):
+        return whole if is_too_little(article, whole) else article
+    in_menus = sum(len(text_of(menu)) for menu in menus)
+    in_links = link_length(article) - sum(map(link_length, menus))
+    rest = len(text_of(article)) - in_menus - in_links
+    if rest >= max(threshold, in_menus):
+        return whole if is_too_little(article, whole) else article
+    # The page of a forum, say, is a list of links, and `whole` does not have them.
+    remove_menus(article)
+    has_prose = any(map(is_prose, whole.getElementsByTagName("p")))
+    enough = _WHOLE_ENOUGH_PROSE if has_prose else _WHOLE_ENOUGH
+    if len(text_of(whole)) > len(text_of(article)) * enough:
+        return whole
+    return article if text_of(article) or article.getElementsByTagName(*MEDIA) else None
 
 
 def is_too_little(article: Element | None, whole: Element) -> bool:
