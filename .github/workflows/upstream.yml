@@ -1,0 +1,60 @@
+name: Upstream
+
+# Fails if there is a newer Readability.js than the one that readerly ports.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/upstream.yml
+      - tests/parity/check_upstream.py
+
+# Read-only, and no secrets: it tells by failing, not by opening an issue.
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.11.28"
+  UV_PYTHON_DOWNLOADS: never
+  UV_PYTHON: "3.13"
+
+jobs:
+  release:
+    name: New release of Readability.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Compare the latest release with the pinned one
+        id: check
+        run: python -I tests/parity/check_upstream.py
+
+      # Only with a new release: the pages where its result is not the one of readerly.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: failure() && steps.check.outputs.latest
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Compare the results of the new release
+        if: failure() && steps.check.outputs.latest
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          python -m pip install --quiet "uv==$UV_VERSION"
+          uv sync --locked --quiet
+          uv run --frozen python tests/conformance/fetch.py
+          cd tests/parity
+          # A release that is not pinned yet cannot be in the lockfile.
+          npm install --ignore-scripts --save-exact "@mozilla/readability@$LATEST" # zizmor: ignore[adhoc-packages]
+          cd ../..
+          READERLY_REQUIRE_PARITY=1 uv run --frozen pytest tests/parity/test_parity.py -v --tb=no -r N
