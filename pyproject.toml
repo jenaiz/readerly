@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "readerly"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Python port of Mozilla's Readability.js: extract the main content of a web page"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,8 +13,9 @@ license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Jesús Navarrete" }]
 keywords = ["readability", "reader-mode", "article-extraction", "html", "content-extraction"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",

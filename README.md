@@ -16,11 +16,9 @@ view of Firefox.
 
 It was born for the reader mode of [bukios.com](https://bukios.com).
 
-> **Not on PyPI yet.** Until it is, install it from this repository.
-
 ## Installation
 
-    pip install git+https://github.com/jenaiz/readerly
+    pip install readerly
 
 ## Usage
 

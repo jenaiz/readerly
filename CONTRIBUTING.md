@@ -47,6 +47,18 @@ To see the documentation while you write it:
 - [docs/upstream.md](docs/upstream.md) says where each part is and how to port a new
   version.
 
+## Releasing
+
+For the maintainers. In a pull request, set the version in `pyproject.toml`, run `uv lock`
+and give the version its date in `CHANGELOG.md`. Once it is merged, in an updated `main`:
+
+    rm -rf dist && uv build
+    uvx twine check --strict dist/*
+    uv publish                           # asks for the user, __token__, and the token
+    git tag v0.1.0 && git push origin v0.1.0
+
+A version that is on PyPI cannot be replaced, even if it is deleted.
+
 ## Pull requests
 
 - One subject per pull request, with a test that fails without the change.
