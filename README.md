@@ -20,8 +20,32 @@ if article is not None:
 is_probably_readerable(html)  # a quick check, without extracting it
 ```
 
+By default the result is the one of Readability.js. These options improve on it:
+
+```python
+article = Readability(
+    html,
+    url,
+    use_whole_page=True,  # if it is not an article, the page without its menus
+    find_lazy_images=True,  # find more of the images that load with a script
+    unwrap_headings=True,  # keep the headings of Wikipedia and others
+    skip_junk_images=True,  # remove tracking pixels and spacers
+).parse()
+```
+
+The [benchmark](bench/README.md#options-of-readerly) says what each one gives and costs.
+
+The article can also be Markdown:
+
+```python
+from readerly import to_markdown
+
+to_markdown(article.content)
+```
+
 The HTML of the article is not sanitized: like Readability.js, readerly removes
-scripts but not everything that can run code. Sanitize it before showing it.
+scripts but not everything that can run code. Sanitize it before showing it, and
+also what comes out of its Markdown.
 
 ## Development
 

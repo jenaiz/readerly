@@ -1,9 +1,11 @@
 """Sample WebMainBench into a corpus folder:
-build_webmainbench.py webmainbench.jsonl CORPUS_DIR [N]
+build_webmainbench.py webmainbench.jsonl CORPUS_DIR [N [OTHER_CORPUS...]]
 
 Its truth is the human-annotated main_html, so text, headings and images
 all have a real reference. Pages in other languages than English are kept
 first (Bukios readers use es/de/fr/it), then English ones at random.
+The pages of each OTHER_CORPUS are left out: improvements are made with one
+sample and judged with another.
 """
 
 import json
@@ -16,7 +18,10 @@ from common import describe
 
 source, corpus = Path(sys.argv[1]), Path(sys.argv[2])
 size = int(sys.argv[3]) if len(sys.argv) > 3 else 1000
-rows = [json.loads(line) for line in source.open()]
+used: set[str] = set()
+for other_corpus in sys.argv[4:]:
+    used |= set(json.loads((Path(other_corpus) / "urls.json").read_text()))
+rows = [row for row in map(json.loads, source.open()) if row["track_id"] not in used]
 random.seed(20261223)
 other = [r for r in rows if r["meta"]["language"] != "en"]
 english = [r for r in rows if r["meta"]["language"] == "en"]
