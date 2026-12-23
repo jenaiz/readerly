@@ -32,10 +32,15 @@ Needs [uv](https://docs.astral.sh/uv/).
     uv run pre-commit run --all-files    # ruff and mypy
     uv run pytest
 
-The parity tests compare readerly with Readability.js, and are skipped unless
-Node and its packages are installed:
+Two groups of tests are skipped until what they need is there. The conformance tests
+use the 128 test pages of Readability.js, and the parity tests compare readerly with
+Readability.js itself, in Node:
 
-    cd tests/parity && npm ci --ignore-scripts
+    uv run python tests/conformance/fetch.py
+    (cd tests/parity && npm ci --ignore-scripts)
+
+With both, `uv run pytest --cov -k "not hostile"` measures the coverage, which has to
+be 95 % or more.
 
 The benchmark that compares extractors is in [`bench/`](bench/README.md).
 

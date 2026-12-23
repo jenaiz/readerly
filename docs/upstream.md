@@ -33,7 +33,9 @@ The reference for the parity tests is that npm release, pinned in
 ## Known differences
 
 - With badly broken HTML (closing tags missing, elements wrongly nested) libxml2
-  builds another tree than a browser, and the article can change.
+  builds another tree than a browser, and the article can change. In 202 pages taken
+  as servers send them, 186 give the same result, and the text of the others is
+  almost the same (see `bench/README.md`).
 - When a page is read again to try with other options, Readability.js parses its own
   HTML; readerly copies the nodes. They differ if a `<p>` ended up inside another.
 - jsdom, which runs the reference, takes `<o:p>` for a `<p>` in

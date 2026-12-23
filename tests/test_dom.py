@@ -46,6 +46,10 @@ def body(html: str) -> Element:
             "<table><tbody><tr></tr></tbody>\n</table>",
             "<table><tbody><tr></tr></tbody>\n</table>",
         ),
+        (
+            "<table> <col><col> <tr></table>",
+            "<table> <colgroup><col><col> </colgroup><tbody><tr></tr></tbody></table>",
+        ),
         ("a<wbr>b<wbr>c", "a<wbr>b<wbr>c"),
         ("<!-- a --><title>t</title> <link>text<p>b", "text<p>b</p>"),
         ("&nbsp;text", "&nbsp;text"),
