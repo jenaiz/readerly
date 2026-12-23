@@ -3,6 +3,14 @@
 The format is the one of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 versions follow [Semantic Versioning](https://semver.org).
 
+## 0.2.0 - 2026-12-23
+
+The code is the same as in 0.1.0.
+
+### Changed
+
+- The versions are published from GitHub Actions, with PyPI's Trusted Publishing.
+
 ## 0.1.0 - 2026-12-23
 
 The first version.

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # from publish.yml
 
 # Read-only, and no secrets: nothing here can write to the repo or publish.
 permissions:
