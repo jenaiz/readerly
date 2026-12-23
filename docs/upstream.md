@@ -40,3 +40,6 @@ The reference for the parity tests is that npm release, pinned in
   `querySelectorAll("p")`. Browsers do not, and neither does readerly.
 - An attribute without a value, such as `nowrap`, gets its own name as the value if
   the page also writes it like that somewhere.
+- The libxml2 inside lxml depends on the platform: 2.14 in lxml 6 for Linux and
+  macOS, 2.11 for Windows. The old ones decode the entities inside an `<iframe>` and
+  lose attributes with an invalid name.

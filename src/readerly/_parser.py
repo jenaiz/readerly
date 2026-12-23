@@ -166,6 +166,14 @@ _BODY_TAG = re.compile(
     r"""|(<body\s(?:[^>"']|"[^"]*"|'[^']*')*+>)|<body\b.*?(?:>|\Z)""",
     re.IGNORECASE | re.DOTALL,
 )
+# What can come before the content of the <body>, as whole as it can be taken.
+_BEFORE_BODY = re.compile(
+    r"""[\t\n\f\r \ufeff]+|<!--.*?(?:-->|\Z)|<[!?][^>]*(?:>|\Z)"""
+    r"""|<(script|style|title|noscript|template|noframes)\b.*?(?:</\1\s*>|\Z)"""
+    r"""|</?(?:html|head|meta|link|base|basefont|bgsound)\b"""
+    r"""(?:[^>"']|"[^"]*"|'[^']*')*+>""",
+    re.IGNORECASE | re.DOTALL,
+)
 # All that a <noscript> can have in the <head>.
 _HEAD_NOSCRIPT = frozenset(["basefont", "bgsound", "link", "meta", "noframes", "style"])
 
@@ -278,7 +286,7 @@ class _Builder:
 
     def build(self) -> Document:
         doc = self.doc
-        data = self.html.encode("utf-8", "replace")
+        data = self.with_body_tag().encode("utf-8", "replace")
         if data.strip():
             parser = etree.HTMLParser(encoding="utf-8", huge_tree=True)
             root = etree.fromstring(data, parser)
@@ -303,6 +311,21 @@ class _Builder:
         self.move_noscript(html)
         self.add_body_attributes()
         return doc
+
+    def with_body_tag(self) -> str:
+        """The source with the <body> tag, if it is missing.
+
+        Without it, libxml2 before 2.14 puts the text that starts the body in a <p>.
+        lxml for Windows still comes with one of those.
+        """
+        html, position = self.html, 0
+        while match := _BEFORE_BODY.match(html, position):
+            position = match.end()
+        if position == len(html) or re.match(
+            r"<(?:body|frameset)\b", html[position : position + 10], re.IGNORECASE
+        ):
+            return html
+        return f"{html[:position]}<body>{html[position:]}"
 
     def move_noscript(self, html: Element) -> None:
         """An image, for example, in a <noscript> of the <head> starts the <body>."""
