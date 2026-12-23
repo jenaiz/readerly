@@ -2,7 +2,7 @@
 
 readerly is a Python port of Mozilla's Readability.js (`mozilla/readability`
 0.6.0, Apache 2.0): it extracts the main content of a web page. Repo:
-`github.com/jenaiz/readerly`, to be published on PyPI as `readerly`.
+`github.com/jenaiz/readerly`, published on PyPI as `readerly`.
 
 It was born for the reader mode of [bukios.com](https://bukios.com), which will
 switch to it when it works (last phase of the plan).
@@ -46,5 +46,6 @@ switch to it when it works (last phase of the plan).
   never paths of someone's machine.
 - Do not grant external permissions to the project: workflows are read-only
   (`contents: read`), with no secrets, no OIDC tokens and only GitHub's own
-  actions, pinned by commit.
-- Publishing to PyPI: only when the user says so.
+  actions, pinned by commit. The only exception is the `publish` job of
+  `publish.yml`, which has `id-token: write` for PyPI's Trusted Publishing.
+- Publishing to PyPI: only when the user says so. Pushing a tag `v*` publishes.

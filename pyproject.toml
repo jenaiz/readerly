@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "readerly"
-version = "0.1.0"
+version = "0.2.0"
 description = "Python port of Mozilla's Readability.js: extract the main content of a web page"
 readme = "README.md"
 requires-python = ">=3.11"

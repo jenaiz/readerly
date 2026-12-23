@@ -52,10 +52,11 @@ To see the documentation while you write it:
 For the maintainers. In a pull request, set the version in `pyproject.toml`, run `uv lock`
 and give the version its date in `CHANGELOG.md`. Once it is merged, in an updated `main`:
 
-    rm -rf dist && uv build
-    uvx twine check --strict dist/*
-    uv publish                           # asks for the user, __token__, and the token
-    git tag v0.1.0 && git push origin v0.1.0
+    git tag -a v0.2.0 -m "readerly 0.2.0"
+    git push origin v0.2.0
+
+The tag starts `publish.yml`, which runs the CI, builds the package and uploads it. PyPI
+trusts that workflow, in the environment `pypi`, so there is no token to keep.
 
 A version that is on PyPI cannot be replaced, even if it is deleted.
 
@@ -66,6 +67,7 @@ A version that is on PyPI cannot be replaced, even if it is deleted.
 - If the change can alter a result, say what the benchmark gives before and after.
 - Do not add pages of others to the repository: write a small one that shows the problem.
 - The workflows only read: no secrets, no write permissions, and only GitHub's own
-  actions, pinned by commit.
+  actions, pinned by commit. The one exception is the job that publishes on PyPI, which
+  has `id-token: write`.
 
 Your contribution is under the [Apache 2.0 license](LICENSE) of the project.
