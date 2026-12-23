@@ -4,8 +4,8 @@ readerly is a Python port of Mozilla's Readability.js (`mozilla/readability`
 0.6.0, Apache 2.0): it extracts the main content of a web page. Repo:
 `github.com/jenaiz/readerly`, to be published on PyPI as `readerly`.
 
-It was born in the Reader Mode of Bukios, which will switch to it when it works
-(last phase of the plan).
+It was born for the reader mode of [bukios.com](https://bukios.com), which will
+switch to it when it works (last phase of the plan).
 
 ## Start here
 

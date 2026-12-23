@@ -15,3 +15,6 @@ release. Up to commit `ab4027a` (2026-07-09) it changes:
 
 Its `test/test-pages` may expect that newer behaviour, so take the pages and the
 code from the same revision.
+
+The reference for the parity tests is that npm release, pinned in
+`tests/parity/package.json` and run on jsdom by `tests/parity/readability.mjs`.

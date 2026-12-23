@@ -227,3 +227,4 @@ __marimo__/
 bench/data/
 node_modules/
 package-lock.json
+!tests/parity/package-lock.json
