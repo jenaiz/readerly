@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-import readerly
+from readerly import Readability, is_probably_readerable
 
 HERE = Path(__file__).parent
 URL = "https://example.com/articles/page.html"
@@ -60,20 +60,14 @@ def test_reference_extracts_the_article(reference: dict[str, Any]) -> None:
     assert "newsletter" not in result["article"]["textContent"]
 
 
-@pytest.mark.xfail(
-    not hasattr(readerly, "Readability"),
-    reason="the extractor is not ported yet",
-    raises=AttributeError,
-)
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.stem)
 def test_same_result_as_readability_js(page: Path, reference: dict[str, Any]) -> None:
-    port: Any = readerly
     html = page.read_text(encoding="utf-8")
     expected = reference[page.name]
-    assert port.is_probably_readerable(html) == expected["readerable"]
-    article = port.Readability(html, URL).parse()
-    if expected["article"] is None:
-        assert article is None
+    assert is_probably_readerable(html) == expected["readerable"]
+    article = Readability(html, URL).parse()
+    if expected["article"] is None or article is None:
+        assert article is expected["article"]
         return
     for name, value in expected["article"].items():
         assert getattr(article, snake_case(name)) == value, name
