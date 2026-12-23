@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# readerly
+.plans/
+bench/data/
+node_modules/
+package-lock.json
