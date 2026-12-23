@@ -1,0 +1,9 @@
+{
+  "name": "readerly-parity",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "jsdom": "29.1.1"
+  }
+}

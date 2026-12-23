@@ -1,0 +1,11 @@
+readerly
+Copyright (c) 2026 Jesús Navarrete
+
+This product is a Python port of Readability.js
+(https://github.com/mozilla/readability), licensed under the Apache License,
+Version 2.0. The ported files have been translated from JavaScript to Python
+and modified. The original work carries this notice:
+
+Readability
+Copyright (c) 2010 Arc90 Inc
+Copyright (c) 2010-2026 Mozilla and Contributors

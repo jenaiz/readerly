@@ -1,0 +1,10 @@
+{
+  "name": "reader-bench",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "defuddle": "0.19.13",
+    "jsdom": "29.1.1"
+  }
+}
