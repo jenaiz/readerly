@@ -67,8 +67,7 @@ differ there, the text is almost the same: the F1 of its words is 0.97 or more.
 The options were written with one sample of WebMainBench. The second one was used to
 check them, and made the rules for images stricter. The third one was only used for
 the final numbers: after seeing it one option was dropped, and no rule was changed. Each
-has 1000 pages. Changes with the
-four options together:
+has 1000 pages. Changes with the four options together:
 
 | | first | second | third |
 |---|---|---|---|

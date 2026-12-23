@@ -27,9 +27,10 @@ dependencies = ["lxml>=5.3"]
 [project.urls]
 Repository = "https://github.com/jenaiz/readerly"
 Issues = "https://github.com/jenaiz/readerly/issues"
+Changelog = "https://github.com/jenaiz/readerly/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/LICENSE", "/NOTICE", "/README.md"]
+include = ["/src", "/tests", "/LICENSE", "/NOTICE", "/README.md", "/CHANGELOG.md"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/readerly"]
@@ -73,4 +74,9 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
     "types-lxml>=2026.2.16",
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.8.3",
+    "mkdocstrings[python]>=1.0.8",
 ]
