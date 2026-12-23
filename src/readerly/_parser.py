@@ -156,6 +156,7 @@ _BOOLEAN_ATTRIBUTES = frozenset(
         "selected",
     ]
 )
+_TABLE_PARENTS = {"tr": "tbody", "col": "colgroup"}
 # The newline that starts them is not part of their text.
 _SKIP_NEWLINE = frozenset(["pre", "listing", "textarea"])
 # Each alternative takes all it can, up to the end if something is not closed, so that
@@ -206,8 +207,8 @@ class _Builder:
         self.html = html.replace("\0", "")
         self.doc = Document(url)
         self.written_booleans: dict[str, bool] = {}
-        # The <tbody> elements that are not in the source.
-        self.added_bodies: set[Node] = set()
+        # The <tbody> and <colgroup> elements that are not in the source.
+        self.added: set[Node] = set()
 
     def has_written_value(self, name: str) -> bool:
         """Whether the source says nowrap="nowrap", and not just nowrap."""
@@ -243,8 +244,8 @@ class _Builder:
             if not isinstance(item.tag, str):
                 continue
             element = self.element(item, parent)
-            if element.localName == "tr":
-                parent = self.table_body(parent)
+            if element.localName in _TABLE_PARENTS:
+                parent = self.table_part(parent, _TABLE_PARENTS[element.localName])
             parent.appendChild(element)
             inside: ParentNode = element.content or element
             if element.namespace == HTML and element.localName in VOID_ELEMENTS:
@@ -264,7 +265,7 @@ class _Builder:
 
     def append_text(self, text: str, parent: ParentNode) -> None:
         last = parent.lastChild
-        if last in self.added_bodies and not text.strip(_SPACE):
+        if last in self.added and not text.strip(_SPACE):
             assert isinstance(last, Element)
             parent, last = last, last.lastChild
         if isinstance(last, Text):
@@ -272,17 +273,19 @@ class _Builder:
         else:
             parent.appendChild(Text(text))
 
-    def table_body(self, parent: ParentNode) -> ParentNode:
-        """Where to put a row: browsers add the <tbody> that is missing."""
+    def table_part(self, parent: ParentNode, name: str) -> ParentNode:
+        """Where to put a row or a column: browsers add the <tbody> or <colgroup>
+        that is missing.
+        """
         if not isinstance(parent, Element) or parent.localName != "table":
             return parent
         last = parent.lastChild
-        if isinstance(last, Element) and last in self.added_bodies:
+        if isinstance(last, Element) and last in self.added and last.localName == name:
             return last
-        body = self.doc.createElement("tbody")
-        self.added_bodies.add(body)
-        parent.appendChild(body)
-        return body
+        part = self.doc.createElement(name)
+        self.added.add(part)
+        parent.appendChild(part)
+        return part
 
     def build(self) -> Document:
         doc = self.doc
