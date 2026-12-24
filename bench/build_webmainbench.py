@@ -2,8 +2,8 @@
 build_webmainbench.py webmainbench.jsonl CORPUS_DIR [N [OTHER_CORPUS...]]
 
 Its truth is the human-annotated main_html, so text, headings and images
-all have a real reference. Pages in other languages than English are kept
-first (Bukios readers use es/de/fr/it), then English ones at random.
+all have a real reference. Up to a third of the pages are in other languages
+than English; the rest are English ones. Both are chosen at random.
 The pages of each OTHER_CORPUS are left out: improvements are made with one
 sample and judged with another.
 """
