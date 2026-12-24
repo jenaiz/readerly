@@ -34,7 +34,8 @@ if is_probably_readerable(html):
 
 `parse()` returns `None` only if it finds no text at all. In a page that is not an
 article, such as a home page or a product, it returns the best it finds, which can be very
-little. With `use_whole_page=True`, in that case you get the page without its menus.
+little, or the menus of the page. With `use_whole_page=True`, in that case you get the page
+without its menus, and `None` if it has only menus.
 
 ## Use the article
 
@@ -69,6 +70,7 @@ All are off by default, and then the result is the one of Readability.js.
 | more images, if the HTML comes from the server | `find_lazy_images=True` |
 | the headings of Wikipedia and similar sites | `unwrap_headings=True` |
 | no tracking pixels | `skip_junk_images=True` |
+| one copy of the images that come twice, for computers and phones | `skip_repeated_images=True` |
 | the classes of the page, for your styles | `keep_classes=True` |
 | shorter articles to be accepted at the first try | `char_threshold=200` |
 | not to spend time on huge pages | `max_elems_to_parse=50_000` |

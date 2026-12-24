@@ -1,6 +1,7 @@
 """The options that Readability.js does not have."""
 
 import re
+import time
 
 import pytest
 
@@ -9,6 +10,7 @@ from readerly._dom import Element
 from readerly._improvements import (
     find_lazy_images,
     skip_junk_images,
+    skip_repeated_images,
     unwrap_headings,
     whole_page,
 )
@@ -118,6 +120,49 @@ def test_lazy_images_in_the_article() -> None:
     assert not re.search(r'\ssrc="', content(html))
 
 
+HERO = "<img src='/i/hero_w{}_r1.{}_fpx43.jpg' alt=Hive width={}>"
+WIDE, NARROW = HERO.format(960, 5, 960), HERO.format(520, 33, 520)
+
+
+@pytest.mark.parametrize(
+    ("html", "kept"),
+    [
+        # the copy for phones, as in spiegel.de
+        (f"<picture>{WIDE}</picture><picture>{NARROW}</picture>", ["hero_w960"]),
+        (f"<picture>{NARROW}</picture><picture>{WIDE}</picture>", ["hero_w960"]),
+        ("<img src=/88x88/a.jpg><img src=/500x500/a.jpg>", ["500x500"]),
+        ("<img src=a.jpg?w=900><img src=a.jpg?w=300>", ["w=900"]),
+        ("<img src=a-w200.jpg><img src=a-w200.jpg>", ["a-w200"]),
+        ("<img src=a.jpg width=300><img src=a.jpg width=300>", ["a.jpg"]),
+        ("<img src=a_scaled.jpg width=9><img src=a.jpg>", ["a_scaled", "a.jpg"]),
+        # not copies
+        (f"{WIDE}<p>Text</p>{NARROW}", ["hero_w960", "hero_w520"]),
+        ("<img src=a-w9.jpg><img src=b-w9.jpg>", ["a-w9", "b-w9"]),
+        ("<img src=a-1.jpg><img src=a-2.jpg>", ["a-1", "a-2"]),
+        ("<img src=a-28x.jpg><img src=a-29x.jpg>", ["a-28x", "a-29x"]),
+        ("<img src=a-w90.jpg alt=A><img src=a-w80.jpg alt=B>", ["w90", "w80"]),
+        ("<img src=smile.png><img src=smile.png>", ["smile", "smile"]),
+        ("<img src=s.png width=20><img src=s.png width=20>", ["s.png", "s.png"]),
+        ("<img src=data:,x><img src=data:,x><img><img>", ["data", "data"]),
+    ],
+)
+def test_skip_repeated_images(html: str, kept: list[str]) -> None:
+    article = body(html)
+    skip_repeated_images(article)
+    found = [i.getAttribute("src") for i in article.getElementsByTagName("img")]
+    found = [src for src in found if src]
+    assert len(found) == len(kept)
+    assert all(name in str(src) for name, src in zip(kept, found, strict=True))
+    if len(kept) == 1:
+        assert len(article.getElementsByTagName("picture")) <= 1
+
+
+def test_repeated_images_in_the_article() -> None:
+    html = f"<body><div>{LONG}<p>{WIDE}</p><p>{NARROW}</p>{LONG}</div></body>"
+    assert content(html).count("<img") == 2
+    assert content(html, skip_repeated_images=True).count("<img") == 1
+
+
 PAGE = (
     "<body><nav><a href=1>Home</a></nav><div class=menu><p>Menu</p></div>"
     "<div class=product><h2>A hive</h2><table><tr><td>Weight</td><td>9 kg</td></tr>"
@@ -154,3 +199,98 @@ def test_use_whole_page_only_if_almost_nothing_is_found() -> None:
     article = f"<body><div><div><div>{LONG}</div></div></div>{specs}</body>"
     assert content(article, use_whole_page=True) == content(article)
     assert content("<body></body>", use_whole_page=True) == ""
+
+
+SUMMARY = f"<p>{TEXT * 2}</p>"
+HINT = "Use the tab key, or the arrows, to move."
+SECTIONS = "".join(f"<li><a href=/s{i}>Section {i}</a>" for i in range(30))
+VIDEOS = "".join(f"<div><a href=/v{i}>Bees at work {i}</a></div>" for i in range(9))
+
+
+def video_page(menu: str) -> str:
+    """A short summary among menus and other videos, as in welt.de and bild.de."""
+    return (
+        f"<body><div id=app><p><a class=skip-link href=#main>Skip to content</a></p>"
+        f"<div class=top>{menu}</div><main id=main><article><h2>A hive</h2>{SUMMARY}"
+        f"<div class=more><h3>More videos</h3><!--[--><div>{VIDEOS}</div><!--]-->"
+        "</div></article></main></div></body>"
+    )
+
+
+def words(html: str, **options: bool) -> str:
+    article = Readability(html, "https://e.com/a/", **options).parse()  # type: ignore[arg-type]
+    return " ".join(article.text_content.split()) if article else ""
+
+
+@pytest.mark.parametrize(
+    "menu",
+    [
+        f"<header><nav><p>{HINT}</p><ul>{SECTIONS}</ul></nav></header>",
+        f"<div role=navigation><p>{HINT}</p><ul>{SECTIONS}</ul></div>",
+        f"<div><ul role=menubar><li>{HINT}</li>{SECTIONS}</ul></div>",
+        f"<nav><ol><li>{HINT}</li><li><a href=/>Home</a></li></ol></nav>",
+    ],
+)
+def test_menus_are_not_an_article(menu: str) -> None:
+    page = video_page(menu)
+    found = words(page)  # as in Readability.js
+    assert "Skip to content" in found
+    assert HINT in found
+    assert words(page, use_whole_page=True) == f"A hive{TEXT * 2}".strip()
+
+
+def test_the_links_of_a_box_do_not_remove_the_page() -> None:
+    whole = whole_page(body(video_page("")), None)
+    assert " ".join(whole.textContent.split()) == f"A hive{TEXT * 2}".strip()
+
+
+def test_a_page_with_only_menus_has_no_article() -> None:
+    menu = f"<nav><ul><li>{HINT}</li>{SECTIONS}</ul></nav>"
+    page = f"<body><div>{menu}</div></body>"
+    assert HINT in words(page)
+    assert Readability(page, use_whole_page=True).parse() is None
+
+    # The rest is also something to leave out, but better than nothing.
+    page = page.replace("</nav>", "</nav><p class=copyright>The company</p>")
+    assert HINT in words(page)
+    assert words(page, use_whole_page=True) == "The company"
+
+
+def test_a_page_with_menus_and_an_image() -> None:
+    menu = f"<nav><ul><li>{HINT}</li>{SECTIONS}</ul></nav>"
+    page = f"<body><div>{menu}<p><img src=comic.png></p></div></body>"
+    assert HINT in content(page)
+    found = content(page, use_whole_page=True)
+    assert "comic.png" in found
+    assert HINT not in found
+
+
+@pytest.mark.parametrize(
+    "piece", ["<nav><a href=x>y</a></nav>", "<img src=a-100x100.jpg>"]
+)
+def test_the_options_in_hostile_pages(piece: str) -> None:
+    page = f"<body>{SUMMARY}{piece * 10_000}</body>"
+    started = time.process_time()
+    content(page, use_whole_page=True, skip_repeated_images=True, skip_junk_images=True)
+    assert time.process_time() - started < 10
+
+
+def test_an_article_keeps_its_table_of_contents() -> None:
+    contents = "<nav><p>Contents of this page</p></nav>"
+    page = f"<body><div>{contents}{LONG}{LONG}</div></body>"
+    assert "Contents" in content(page)
+    assert content(page, use_whole_page=True) == content(page)
+
+
+def test_a_page_of_links_loses_only_its_menus() -> None:
+    """The list of a forum: the links are what there is to read."""
+    topics = "".join(f"<li><a href=/t{i}>Topic {i}</a>" for i in range(60))
+    menu = f"<nav><ul><li>{HINT}</li>{SECTIONS}</ul></nav>"
+    skip = "<a class=skip_link href=#main>Skip to content</a>"
+    page = f"<body><div>{skip}{menu}<ul>{topics}</ul><p>Two here</p></div></body>"
+    assert HINT in words(page)
+    assert "Skip" in words(page)
+    found = words(page, use_whole_page=True)
+    assert "Topic 59" in found
+    assert HINT not in found
+    assert "Skip" not in found

@@ -64,13 +64,14 @@ article = Readability(
     find_lazy_images=True,  # find more of the images that load with a script
     unwrap_headings=True,  # keep the headings of Wikipedia and others
     skip_junk_images=True,  # remove tracking pixels and spacers
+    skip_repeated_images=True,  # keep one of the copies for several screens
 ).parse()
 ```
 
-With the four on, the F1 score of the text goes up by 0.005 on average, between 0.004 and
-0.007 in three samples of 1000 pages. It is a small gain because most pages do not change:
-it comes above all from those that are not articles. In one of the samples the headings
-and the images were slightly less precise, and each page takes about 9 ms more. The
+With the five on, the F1 score of the text goes up by 0.009 on average, between 0.007 and
+0.010 in five samples of 1000 pages. It is a small gain because most pages do not change:
+it comes above all from those that are not articles. In some samples the headings and the
+images were slightly less precise, and each page takes about 14 ms more. The
 [benchmark](https://github.com/jenaiz/readerly/blob/main/bench/README.md#options-of-readerly)
 says what each option gives and costs.
 

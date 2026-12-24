@@ -52,8 +52,8 @@ To see the documentation while you write it:
 For the maintainers. In a pull request, set the version in `pyproject.toml`, run `uv lock`
 and give the version its date in `CHANGELOG.md`. Once it is merged, in an updated `main`:
 
-    git tag -a v0.2.0 -m "readerly 0.2.0"
-    git push origin v0.2.0
+    git tag -a v0.3.0 -m "readerly 0.3.0"
+    git push origin v0.3.0
 
 The tag starts `publish.yml`, which runs the CI, builds the package and uploads it. PyPI
 trusts that workflow, in the environment `pypi`, so there is no token to keep.
