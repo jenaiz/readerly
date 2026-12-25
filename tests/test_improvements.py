@@ -294,3 +294,69 @@ def test_a_page_of_links_loses_only_its_menus() -> None:
     assert "Topic 59" in found
     assert HINT not in found
     assert "Skip" not in found
+
+
+def short_article(others: str) -> str:
+    """The summary of a video and a box after it, as in bild.de."""
+    return (
+        f"<body><main><article><h2>A hive</h2><div><p>{TEXT * 4}</p></div>"
+        f"<div class=recommendations><section><h3>More videos</h3>{others}</section>"
+        f"</div></article></main></body>"
+    )
+
+
+def test_a_short_article_without_the_links_to_others() -> None:
+    others = "".join(
+        f"<div><a href=/v{i}><img src={i}.jpg><h4>Another, number {i}</h4></a></div>"
+        for i in range(10)
+    )
+    page = short_article(others)
+    assert "number 9" in words(page)  # as in Readability.js
+    found = content(page, use_whole_page=True)
+    assert "way home" in found
+    assert "More videos" not in found
+    assert "<img" not in found
+
+
+def test_a_short_article_keeps_the_text_of_later_attempts() -> None:
+    others = "".join(
+        f"<div><a href=/v{i}><img src={i}.jpg>Bee {i}</a> {TEXT}</div>"
+        for i in range(5)
+    )
+    page = short_article(others)
+    assert "Bee 4" in words(page)
+    assert words(page, use_whole_page=True) == words(page)
+
+
+def test_a_short_list_keeps_its_links() -> None:
+    """Without a paragraph to read, the links are what there is."""
+    links = "".join(f"<div><a href=/t{i}>Topic number {i}</a></div>" for i in range(40))
+    page = f"<body><main><p>All topics</p><div>{links}</div></main></body>"
+    assert "number 39" in words(page)
+    assert "number 39" in words(page, use_whole_page=True)
+
+
+SKIP = "Skip the player and go on with the article"
+
+
+@pytest.mark.parametrize(
+    ("link", "kept"),
+    [
+        (f"<a class='skip-content skip-content--link' href=#end>{SKIP}</a>", False),
+        (f"<a id=in-content-skip-link-target href=#end>{SKIP}</a>", False),
+        (f"<a class=skiptocontent href=#end>{SKIP}</a>", False),
+        (f"<a class=screen-reader-shortcut href=#end>{SKIP}</a>", False),
+        (f"<a class=skip-content href=/skip>{SKIP}</a>", True),
+        (f"<a class=note href=#end>{SKIP}</a>", True),
+    ],
+)
+def test_links_to_skip_a_part(link: str, kept: bool) -> None:
+    page = f"<body><article><p>{link}</p>{LONG}{LONG}</article></body>"
+    assert "Skip" in words(page)
+    assert ("Skip" in words(page, use_whole_page=True)) is kept
+
+
+def test_a_page_with_only_a_link_to_skip() -> None:
+    page = "<body><p><a class=skip-link href=#end>Skip to the end</a></p></body>"
+    assert "Skip" in words(page)
+    assert Readability(page, use_whole_page=True).parse() is None

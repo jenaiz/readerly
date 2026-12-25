@@ -3,6 +3,18 @@
 The format is the one of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.1 - 2026-12-25
+
+By default the result is still the one of Readability.js.
+
+### Fixed
+
+- `use_whole_page` could return a short article with a box of links to other pages after
+  it. When Readability.js finds less than 500 characters, it tries again with fewer
+  filters, and the box is what made it long enough. Now you get the article alone.
+- `use_whole_page` leaves out the links to skip a part of the page, such as "Skip to
+  content", also when there are no menus in the article. It knows more of them.
+
 ## 0.3.0 - 2026-12-23
 
 By default the result is still the one of Readability.js.
