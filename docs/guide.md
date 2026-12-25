@@ -35,7 +35,8 @@ if is_probably_readerable(html):
 `parse()` returns `None` only if it finds no text at all. In a page that is not an
 article, such as a home page or a product, it returns the best it finds, which can be very
 little, or the menus of the page. With `use_whole_page=True`, in that case you get the page
-without its menus, and `None` if it has only menus.
+without its menus, and `None` if it has only menus. The option also leaves out the links to
+other pages that a short article can get at its end, and those such as "Skip to content".
 
 ## Use the article
 

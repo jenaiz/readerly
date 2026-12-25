@@ -72,21 +72,26 @@ the five options together:
 
 | | first | second | third | fourth | fifth |
 |---|---|---|---|---|---|
-| F1 of the text | +0.0096 | +0.0075 | +0.0082 | +0.0080 | +0.0095 |
+| F1 of the text | +0.0097 | +0.0084 | +0.0084 | +0.0082 | +0.0101 |
 | F1, articles | +0.0040 | +0.0014 | +0.0022 | +0.0026 | +0.0071 |
-| F1, other pages | +0.0162 | +0.0135 | +0.0143 | +0.0150 | +0.0138 |
-| headings, recall | +0.0138 | +0.0107 | +0.0076 | +0.0083 | +0.0111 |
-| headings, precision | **-0.0016** | +0.0048 | +0.0006 | +0.0007 | **-0.0003** |
-| images, recall | +0.0066 | +0.0058 | +0.0067 | +0.0024 | **-0.0008** |
-| images, precision | +0.0030 | +0.0018 | **-0.0012** | +0.0009 | **-0.0130** |
+| F1, other pages | +0.0165 | +0.0155 | +0.0147 | +0.0153 | +0.0159 |
+| headings, recall | +0.0131 | +0.0110 | +0.0079 | +0.0077 | +0.0111 |
+| headings, precision | **-0.0018** | +0.0050 | +0.0004 | +0.0017 | +0.0011 |
+| images, recall | +0.0057 | +0.0058 | +0.0067 | +0.0024 | **-0.0015** |
+| images, precision | +0.0027 | +0.0018 | **-0.0012** | +0.0012 | **-0.0117** |
 
-No other metric gets worse, and nothing changes in Zyte. It takes about 14 ms more per
+No other metric gets worse, except that a page with only links to skip a part of it has no
+text now. In Zyte nothing changes by more than 0.0001. It takes about 14 ms more per
 page, almost all because of `use_whole_page`. One by one:
 
-- `use_whole_page`: in the five samples, the text is better in 87 pages and worse in 14. It
+- `use_whole_page`: in the five samples, the text is better in 105 pages and worse in 16. It
   costs up to 0.0029 of the precision of the headings. Until 0.2.0 it did nothing when
   what Readability.js found was the menus, as in the videos of welt.de and bild.de. Those
   pages are not in the samples; `tests/test_improvements.py` has small ones like them.
+  Since 0.3.1 it also keeps the first attempt of Readability.js when the next
+  ones add little more than links to a short article: against 0.3.0, better in 18 pages and worse in 3, with
+  no change in long articles. It costs up to 0.0009 of the recall of the images and 0.0007
+  of the one of the headings.
 - `skip_repeated_images`: it removes 28 copies in 13 of the 5000 pages, and none of the
   annotated images is lost. The scores do not change, because they count each image once.
 

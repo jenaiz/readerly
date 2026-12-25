@@ -298,7 +298,14 @@ _PAGE_JUNK_IMAGE = re.compile(
 _AVATAR = re.compile(r"\bavatar\b", re.IGNORECASE)
 _BLOCKS = ("header", "div", "section", "ul", "ol", "dl", "table", "p", "form")
 _MENU_ROLES = frozenset(["navigation", "menu", "menubar"])
-_SKIP_LINK = re.compile(r"\bskip-?(?:links?|nav|to)\b", re.IGNORECASE)
+_SKIP_LINK = re.compile(
+    r"\b(?:skip-?(?:links?|nav|main|content|to|to-?content)|screen-reader-shortcut)\b",
+    re.IGNORECASE,
+)
+# What a later attempt adds to the article is not of the article if this much of it are
+# links, and the rest of the text grows less than this.
+_ADDED_LINKS = 0.5
+_ADDED_REST = 0.25
 
 
 def _is_menu(node: Element) -> bool:
@@ -326,8 +333,37 @@ def _menus(root: Element) -> list[Element]:
 
 
 def remove_menus(root: Element) -> None:
-    skip_links = filter(_is_skip_link, root.getElementsByTagName("a"))
-    remove_with_empty_parents([*_menus(root), *skip_links], root)
+    remove_with_empty_parents(_menus(root), root)
+    remove_skip_links(root)
+
+
+def remove_skip_links(root: Element) -> None:
+    links = root.getElementsByTagName("a")
+    remove_with_empty_parents(filter(_is_skip_link, links), root)
+
+
+def choose_attempt(attempts: Iterable[Element], article: Element) -> Element:
+    """The first attempt that already had the article, or else `article`.
+
+    When Readability.js finds less than 500 characters, it tries again with fewer
+    filters. In a short article, what gets it there can be the links to other pages.
+    """
+    length = len(text_of(article))
+    rest = length - link_length(article)
+    for attempt in attempts:
+        if attempt is article:
+            break
+        added = length - len(text_of(attempt))
+        attempt_rest = len(text_of(attempt)) - link_length(attempt)
+        added_rest = rest - attempt_rest
+        if (
+            added > 0
+            and added - added_rest >= added * _ADDED_LINKS
+            and added_rest <= attempt_rest * _ADDED_REST
+            and any(map(is_prose, attempt.getElementsByTagName("p")))
+        ):
+            return attempt
+    return article
 
 
 def whole_page(body: Element, article: Element | None) -> Element:
@@ -401,6 +437,10 @@ def choose_page(
     When Readability.js finds less than `threshold` characters, it ends up taking all
     of the page, and what makes it long are the menus.
     """
+    if article is not None:
+        remove_skip_links(article)
+        if _is_empty(article):
+            article = None
     if article is None or not (menus := _menus(article)):
         return whole if is_too_little(article, whole) else article
     in_menus = sum(len(text_of(menu)) for menu in menus)

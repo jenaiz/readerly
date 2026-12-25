@@ -43,6 +43,7 @@ from readerly._dom import (
     Text,
 )
 from readerly._improvements import (
+    choose_attempt,
     choose_page,
     find_lazy_images,
     skip_junk_images,
@@ -160,7 +161,8 @@ class Readability:
     - `skip_repeated_images`: keep one of the copies of an image for several screens.
     - `find_lazy_images`: find the address of more images that load with a script.
     - `use_whole_page`: if almost nothing is found, or only the menus, return the page
-      without its menus.
+      without its menus. It also leaves out the links to other pages that a short
+      article gets, and those to skip a part of the page.
     """
 
     FLAG_STRIP_UNLIKELYS = 0x1
@@ -2197,6 +2199,9 @@ class Readability:
     def _wholePageIfBetter(
         self, articleContent: Element | None, body: Element
     ) -> Element | None:
+        if articleContent:
+            attempts = [attempt for _, attempt in self._attempts]
+            articleContent = choose_attempt(attempts, articleContent)
         whole = whole_page(body, articleContent)
         chosen = choose_page(articleContent, whole, self._charThreshold)
         if chosen is not whole:
