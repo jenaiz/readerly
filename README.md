@@ -68,10 +68,10 @@ article = Readability(
 ).parse()
 ```
 
-With the five on, the F1 score of the text goes up by 0.009 on average, between 0.007 and
-0.010 in five samples of 1000 pages. It is a small gain because most pages do not change:
-it comes above all from those that are not articles. In some samples the headings and the
-images were slightly less precise, and each page takes about 14 ms more. The
+With the five on, the F1 score of the text goes up by 0.010 on average, between 0.008 and
+0.012 in six samples of 1000 pages. It is a small gain because most pages do not change:
+it comes above all from those that are not articles. In some samples the images were
+slightly less precise, and each page takes about 16 ms more. The
 [benchmark](https://github.com/jenaiz/readerly/blob/main/bench/README.md#options-of-readerly)
 says what each option gives and costs.
 

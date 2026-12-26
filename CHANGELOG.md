@@ -3,6 +3,21 @@
 The format is the one of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.2 - 2026-12-26
+
+By default the result is still the one of Readability.js.
+
+### Fixed
+
+- `use_whole_page` leaves out more of what is around an article and not in it:
+    - the breadcrumbs, such as "Home > Sport > Tennis";
+    - the boxes of breaking news that repeat a line to move it across the screen. In a
+      short page, that box could be all that was found;
+    - at the end, the copyright of the site, a box with the titles of other pages,
+      headings with nothing below them and horizontal rules.
+- `use_whole_page` could return a few links of a menu, if the page had no article and the
+  menu was not marked as such.
+
 ## 0.3.1 - 2026-12-25
 
 By default the result is still the one of Readability.js.

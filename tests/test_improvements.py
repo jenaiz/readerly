@@ -9,8 +9,11 @@ from readerly import Readability
 from readerly._dom import Element
 from readerly._improvements import (
     find_lazy_images,
+    remove_breadcrumbs,
     skip_junk_images,
     skip_repeated_images,
+    text_of,
+    trim_end,
     unwrap_headings,
     whole_page,
 )
@@ -360,3 +363,143 @@ def test_a_page_with_only_a_link_to_skip() -> None:
     page = "<body><p><a class=skip-link href=#end>Skip to the end</a></p></body>"
     assert "Skip" in words(page)
     assert Readability(page, use_whole_page=True).parse() is None
+
+
+HOME = "<a href=/>Home</a> <a href=/sport>Sport</a>"
+
+
+def test_an_article_without_its_breadcrumbs() -> None:
+    path = f"<nav class=c-breadcrumb><h6>Path</h6><ol><li>{HOME}</li></ol></nav>"
+    page = f"<body><main>{path}<div>{LONG}</div><div>{LONG}</div></main></body>"
+    assert "Path" in words(page)
+    found = words(page, use_whole_page=True)
+    assert "Path" not in found
+    assert "Sport" not in found
+    assert found in words(page)
+
+
+@pytest.mark.parametrize(
+    ("path", "kept"),
+    [
+        (f"<div aria-label=Breadcrumb><h6>Path</h6>{HOME}</div>", False),
+        (f"<ul id=bread_crumbs><li>Path</li><li>{HOME}</li></ul>", False),
+        ("<div class=breadcrumb><h2>Path</h2></div>", True),
+        (f"<div class=breadcrumbs>Path {HOME}{LONG}</div>", True),
+        (f"<div class=crumbs>Path {HOME}</div>", True),
+    ],
+)
+def test_what_is_a_breadcrumb(path: str, kept: bool) -> None:
+    article = body(f"<div>{path}<p>{TEXT}</p></div>")
+    remove_breadcrumbs(article)
+    assert ("Path" in text_of(article)) is kept
+
+
+NEWS = "A bee has found the way home this morning"
+TICKER = (
+    "<section class=red><a href=/bee><div><span>Breaking</span><span>News</span></div>"
+    f"<div><div>{f'<p><span>+++</span>{NEWS}</p>' * 10}</div></div></a></section>"
+)
+
+
+@pytest.mark.parametrize("text", [SUMMARY, f"<p>{TEXT}</p>", LONG + LONG])
+def test_an_article_without_the_ticker(text: str) -> None:
+    page = f"<body><div>{TICKER}<main><article>{text}</article></main></div></body>"
+    found = words(page, use_whole_page=True)
+    assert NEWS not in found
+    assert "Breaking" not in found
+    assert TEXT.split(".")[0].strip() in found
+
+
+def test_what_is_repeated_in_an_article_stays() -> None:
+    refrain = f"<p>{NEWS}</p>" * 3
+    page = f"<body><article>{LONG}{refrain}{LONG}</article></body>"
+    assert words(page, use_whole_page=True).count(NEWS) == 3
+    images = f"<div><p>{NEWS}<img src=a.jpg></p>{refrain}</div>"
+    page = f"<body><article>{LONG}{images}{LONG}</article></body>"
+    assert words(page, use_whole_page=True).count(NEWS) == 4
+
+
+TEASERS = "".join(
+    f"<article><a href=/c{i}><img src=c{i}.jpg alt=c></a><a href=/c{i}>Column {i}</a>"
+    f"<span>by Bee</span><h5><a href=/c{i}/t>The title of the column {i}</a></h5>"
+    "</article>"
+    for i in range(3)
+)
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        "<hr>",
+        "<h3>Subscribe to read</h3><section><h5>The comments</h5></section>",
+        "<div class=c-copyright>©<div>The company. All rights reserved.</div></div>",
+        "<p class=copyright>The company</p><hr>",
+        f"<section><h4>Columns</h4><div>{TEASERS}</div><a href=/c>All</a></section>",
+    ],
+)
+def test_the_end_of_an_article(end: str) -> None:
+    page = f"<body><article><div>{LONG}{LONG}</div>{end}</article></body>"
+    article = body(f"<div><div>{LONG}{LONG}</div>{end}</div>")
+    trim_end(article)
+    assert article.innerHTML == f"<div><div>{LONG}{LONG}</div></div>"
+    found = content(page, use_whole_page=True)
+    assert "<hr" not in found
+    assert "Column" not in found
+    assert "company" not in found
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        "<h2>Drawings</h2><img src=a.jpg>",
+        f"<h2>{TEXT}</h2>",
+        "<figure><img src=a.jpg><p class=copyright>Jane Doe</p></figure>",
+        "<h2>See also</h2><ul><li><a href=/1>One</a><li><a href=/2>Two</a></ul>",
+        f"<div><h4>All</h4><table><tr><td>{TEASERS}</table></div>",
+    ],
+)
+def test_the_end_that_is_of_the_article(end: str) -> None:
+    article = body(f"<div><div>{LONG}</div>{end}</div>")
+    before = article.innerHTML
+    trim_end(article)
+    assert article.innerHTML == before
+
+
+def test_the_end_before_a_tracking_pixel() -> None:
+    pixel = "<hr><p><img src=t.gif width=1 height=1></p>"
+    page = f"<body><article><div>{LONG}{LONG}{pixel}</div></article></body>"
+    assert "<hr" in content(page)
+    assert "<hr" not in content(page, use_whole_page=True, skip_junk_images=True)
+
+
+def test_an_article_is_never_left_empty() -> None:
+    for page in ("<h2>Closed</h2>", "<div class=copyright>The company</div>", "<hr>"):
+        article = body(page)
+        trim_end(article)
+        assert text_of(article) == text_of(body(page))
+    trim_end(body(""))
+
+
+def test_a_piece_of_a_menu_is_not_an_article() -> None:
+    """As in bild.de, when a page has lost its article."""
+    links = "".join(f"<li><a href=/{i}>Section {i}</a></li>" for i in range(5))
+    menu = f"<header><nav><div class=util><ul class=nav-list>{links}</ul></div></nav>"
+    page = f"<body>{menu}</header><main><time>21.08.2026</time></main></body>"
+    assert "Section 4" in words(page)
+    assert words(page, use_whole_page=True) == "21.08.2026"
+
+
+@pytest.mark.parametrize(
+    "pieces",
+    [
+        f"<p>{NEWS}</p>" * 10_000,
+        "<h3>More</h3><hr>" * 10_000,
+        "<ul class=breadcrumb><li><a href=/>Home</a></ul>" * 10_000,
+        f"<div><p>{NEWS}</p>" * 300,
+    ],
+    ids=["ticker", "end", "breadcrumbs", "nested"],
+)
+def test_the_edges_of_hostile_pages(pieces: str) -> None:
+    started = time.process_time()
+    content(f"<body>{SUMMARY}{pieces}</body>", use_whole_page=True)
+    assert time.process_time() - started < 10

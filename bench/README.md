@@ -64,34 +64,39 @@ differ there, the text is almost the same: the F1 of its words is 0.97 or more.
     python build_webmainbench.py webmainbench.jsonl OTHER_SAMPLE 1000 CORPUS...
     python options.py CORPUS unwrap_headings skip_junk_images,use_whole_page
 
-There are five samples of WebMainBench, of 1000 pages each. The first four were used to
-write the options and to correct them. The fifth one is only for the final numbers: no
-rule of the text was changed after seeing it. In `skip_repeated_images` it did show that
-"28x" can be the number of a photo and not a size, and that was corrected. Changes with
-the five options together:
+There are six samples of WebMainBench, of 1000 pages each. The first five were used to
+write the options and to correct them. The sixth one, made for 0.3.2, is only for the
+final numbers: no rule was changed after seeing it. Changes with the five options
+together, in 0.3.2:
 
-| | first | second | third | fourth | fifth |
-|---|---|---|---|---|---|
-| F1 of the text | +0.0097 | +0.0084 | +0.0084 | +0.0082 | +0.0101 |
-| F1, articles | +0.0040 | +0.0014 | +0.0022 | +0.0026 | +0.0071 |
-| F1, other pages | +0.0165 | +0.0155 | +0.0147 | +0.0153 | +0.0159 |
-| headings, recall | +0.0131 | +0.0110 | +0.0079 | +0.0077 | +0.0111 |
-| headings, precision | **-0.0018** | +0.0050 | +0.0004 | +0.0017 | +0.0011 |
-| images, recall | +0.0057 | +0.0058 | +0.0067 | +0.0024 | **-0.0015** |
-| images, precision | +0.0027 | +0.0018 | **-0.0012** | +0.0012 | **-0.0117** |
+| | first | second | third | fourth | fifth | sixth |
+|---|---|---|---|---|---|---|
+| F1 of the text | +0.0100 | +0.0087 | +0.0088 | +0.0085 | +0.0097 | +0.0117 |
+| F1, articles | +0.0041 | +0.0017 | +0.0024 | +0.0027 | +0.0073 | +0.0072 |
+| F1, other pages | +0.0171 | +0.0159 | +0.0153 | +0.0161 | +0.0149 | +0.0191 |
+| headings, recall | +0.0117 | +0.0103 | +0.0073 | +0.0074 | +0.0108 | +0.0041 |
+| headings, precision | +0.0039 | +0.0116 | +0.0087 | +0.0101 | +0.0065 | +0.0071 |
+| images, recall | +0.0057 | +0.0058 | +0.0067 | +0.0024 | **-0.0015** | +0.0232 |
+| images, precision | +0.0043 | +0.0020 | **-0.0002** | +0.0016 | **-0.0110** | +0.0095 |
 
 No other metric gets worse, except that a page with only links to skip a part of it has no
-text now. In Zyte nothing changes by more than 0.0001. It takes about 14 ms more per
-page, almost all because of `use_whole_page`. One by one:
+text now. It takes about 16 ms more per page, almost all because of `use_whole_page`. One
+by one:
 
-- `use_whole_page`: in the five samples, the text is better in 105 pages and worse in 16. It
-  costs up to 0.0029 of the precision of the headings. Until 0.2.0 it did nothing when
+- `use_whole_page`: in 0.3.1, in the first five samples, the text was better in 105 pages
+  and worse in 16. Until 0.2.0 it did nothing when
   what Readability.js found was the menus, as in the videos of welt.de and bild.de. Those
   pages are not in the samples; `tests/test_improvements.py` has small ones like them.
   Since 0.3.1 it also keeps the first attempt of Readability.js when the next
   ones add little more than links to a short article: against 0.3.0, better in 18 pages and worse in 3, with
   no change in long articles. It costs up to 0.0009 of the recall of the images and 0.0007
   of the one of the headings.
+  Since 0.3.2 it also leaves out the breadcrumbs, the boxes of breaking news and what is
+  left after the text. Against 0.3.1, in the six samples, the text is better in 105 pages
+  and worse in 23, and the precision of the headings goes up between 0.0054 and 0.0092. It
+  costs up to 0.0014 of the recall of the headings. In the fifth sample the F1 of the text
+  goes down by 0.0004. Most of the pages that lose do it because the breadcrumbs were the
+  only place with the title.
 - `skip_repeated_images`: it removes 28 copies in 13 of the 5000 pages, and none of the
   annotated images is lost. The scores do not change, because they count each image once.
 
