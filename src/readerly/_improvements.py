@@ -155,11 +155,13 @@ def skip_junk_images(root: ParentNode) -> None:
 
 # The parts of an address that only say the size or the crop of the image.
 _SIZE = re.compile(
-    r"(?:[-_@,]|(?<=/))(?:[wh]\d{2,4}|\d{2,4}x\d{2,4}|\d{3,4}x|[1-4]x|r\d\.\d+|q\d{2,3}"
+    r"(?:[-_@,]|(?<=/))(?:[wh]\d{3,4}|\d{2,4}x\d{2,4}|\d{3,4}x|[1-4]x|r\d\.\d+|q\d{2,3}"
     r"|fp[xy]\d+(?:\.\d+)?|ci\d+x\d+|scaled)(?![A-Za-z0-9])"
-    r"|(?<=[?&])(?:w|h|width|height|q|quality|dpr|fit|crop|resize|size)=[^&]*",
+    r"|(?<=[?&])(?:(?:w|h|width|height|q|quality|dpr|resize|size)=\d[\d.,x]*(?=&|\Z)"
+    r"|(?:fit|crop)=[^&]*)",
     re.ASCII,
 )
+_WIDTH_AND_HEIGHT = re.compile(r"(?<!\d)(\d{2,4})x(\d{2,4})(?!\d)", re.ASCII)
 _WIDTH = re.compile(r"(?:[-_@,/]w?|[?&]w(?:idth)?=)(\d{2,4})(?:x\d*)?(?![A-Za-z0-9])")
 
 
@@ -174,14 +176,21 @@ def _is_larger(image: Element, other: Element) -> bool:
     return widths[0] > widths[1]
 
 
+def _shape(source: str) -> float:
+    """The proportions of an image, if its address has them."""
+    found = _WIDTH_AND_HEIGHT.findall(source)
+    width, height = map(int, found[-1]) if found else (0, 1)
+    return round(width / (height or 1), 1)
+
+
 def skip_repeated_images(root: ParentNode) -> None:
     """Of the copies of an image for several screens, keep only the largest.
 
     Some sites have one for computers and one for phones, and hide one of them with
     CSS. They have the same description, the same address except for the size, and no
-    text between them.
+    text between them. Without a description, they need the same proportions too.
     """
-    seen: dict[tuple[str, str], Element] = {}
+    seen: dict[tuple[str, str | float], Element] = {}
     repeated: list[Element] = []
     for node in root.descendants():
         if isinstance(node, Text) and node.textContent.strip():
@@ -194,7 +203,7 @@ def skip_repeated_images(root: ParentNode) -> None:
         address, sizes = _SIZE.subn("", source)
         if not sizes and not 100 <= _side(node, "width") < float("inf"):
             continue  # it can be an icon or an emoji, which are repeated on purpose
-        key = address, (node.getAttribute("alt") or "").strip()
+        key = address, (node.getAttribute("alt") or "").strip() or _shape(source)
         other = seen.get(key)
         if other is None:
             seen[key] = node
@@ -282,6 +291,7 @@ _NOT_CONTENT = (
     "embed",
     "dialog",
 )
+_PLAYERS = ("iframe", "object", "embed")
 _BOILERPLATE = re.compile(
     r"\b(?:nav|navbar|navigation|menu|breadcrumbs?|cookies?|sidebar|footer|header"
     r"|pagination|pager|social|share|sharing|related|banner|modal|popup|login|signup"
@@ -312,6 +322,10 @@ _ADDED_REST = 0.25
 _TEXT_BOXES = frozenset(["DIV", "SECTION", "ARTICLE"])
 _TEXT_BOX_PARAGRAPHS = 0.8
 _SIBLING_SCORE = 0.2
+# The attributes that do not say what a box is for.
+_NOT_KIND = frozenset(["id", "style", "dir", "lang", "align"])
+# Links to these are documents of the article, and not other pages.
+_DOCUMENT = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|od[pst]|zip)\b", re.IGNORECASE)
 _BREADCRUMBS = re.compile(r"\bbread-?crumbs?\b", re.IGNORECASE)
 _COPYRIGHT = re.compile(r"\bcopyright\b", re.IGNORECASE)
 _NAVIGATION = re.compile(r"\b(?:nav|navbar|navigation|menu)\b", re.IGNORECASE)
@@ -320,13 +334,20 @@ _NAVIGATION = re.compile(r"\b(?:nav|navbar|navigation|menu)\b", re.IGNORECASE)
 _TICKER_TIMES = 3
 _TICKER_LINE = 20
 _TICKER_REST = 40
+_TICKER_LINKS = 0.8
 _TICKER_LINES = frozenset(["P", "DIV", "SPAN", "LI", "A"])
 # A box longer than this is not only breadcrumbs or a copyright.
 _SMALL_BOX = 300
-# At the end of an article: how many pieces to remove at most, and the length of a
-# heading that is not a paragraph written as one.
+# How much of the path of a page are links: the last step can have none.
+_PATH_LINKS = 0.3
+# At the end of an article: how many pieces to remove at most; how many headings, as
+# more than that are a list, such as a programme; and the length of a heading that is
+# not a paragraph written as one.
 _TRIMS = 20
+_LAST_HEADINGS = 2
 _SHORT_HEADING = 40
+_SENTENCE_END = re.compile("[.!?\u2026\u3002\uff01\uff1f\u061f\u0964]\\W*\\Z")
+_COPYRIGHT_TEXT = re.compile(r"©|\(c\)|copyright|all rights reserved", re.IGNORECASE)
 
 
 def _name(node: Element) -> str:
@@ -367,20 +388,28 @@ def remove_skip_links(root: Element) -> None:
 
 
 def remove_breadcrumbs(root: Element) -> None:
-    """Remove the path of the page in the site, such as "Home > Sport > Tennis"."""
+    """Remove the path of the page in the site, such as "Home > Sport > Tennis".
+
+    The name is not enough: an article can be in a box called "has-breadcrumbs".
+    """
     found = [
         node
         for node in root.descendants()
         if isinstance(node, Element)
         and _BREADCRUMBS.search(f"{_name(node)} {node.getAttribute('aria-label')}")
         and len(text_of(node)) < _SMALL_BOX
-        and link_length(node)  # or else it can be the title of the page
+        and link_length(node) >= max(1, len(text_of(node)) * _PATH_LINKS)
+        and not any(map(is_prose, node.getElementsByTagName("p")))
     ]
     remove_with_empty_parents(found, root)
 
 
 def remove_tickers(root: Element) -> None:
-    """Remove the boxes of breaking news, which repeat a line to move it."""
+    """Remove the boxes of breaking news, which repeat a line to move it.
+
+    All of the box is a link to the news. The lines that are repeated in a song, a list
+    of exercises or a log are not.
+    """
     found: list[Element] = []
     for box in [n for n in root.descendants() if isinstance(n, Element)]:
         if box.tagName in ("TD", "TH"):
@@ -404,7 +433,10 @@ def remove_tickers(root: Element) -> None:
             ):
                 break
             ticker = parent
-        if ticker is not None and not ticker.getElementsByTagName("img"):
+        if ticker is None or ticker.getElementsByTagName("img"):
+            continue
+        in_link = any(parent.tagName == "A" for parent in ancestors(ticker))
+        if in_link or link_length(ticker) >= len(text_of(ticker)) * _TICKER_LINKS:
             found.append(ticker)
     remove_with_empty_parents(found, root)
 
@@ -422,31 +454,77 @@ def _last_piece(root: Element) -> Element | None:
 
 
 def _is_teasers(box: Element) -> bool:
-    """Whether it is a box with a title, and then the titles of other pages."""
+    """Whether it is a box with a title, and then the titles of other pages, each one
+    with its image. Without images, it can be a list of links by the author.
+    """
     if box.localName == "table" or box.getElementsByTagName("table"):
         return False
     titles = [t for t in box.getElementsByTagName(*HEADINGS) if text_of(t)]
     linked = [link_length(title) >= len(text_of(title)) for title in titles]
     has_title = len(linked) > 1 and not linked[0] and all(linked[1:])
-    return has_title and _is_link_list(box)
+    images = len(box.getElementsByTagName("img"))
+    return has_title and images >= len(linked) - 1 and _is_link_list(box)
 
 
-def _is_after_article(node: Element, last: Element) -> bool:
+def _is_copyright(box: Element) -> bool:
+    """Whether it is the line with the copyright of the site, and not a section about it
+    or the credit of an image.
+    """
+    text = text_of(box)
+    return (
+        bool(_COPYRIGHT.search(_name(box)))
+        and len(text) < _SMALL_BOX
+        and bool(_COPYRIGHT_TEXT.search(text))
+        and not box.getElementsByTagName(*HEADINGS)
+        and not any(parent.localName == "figure" for parent in ancestors(box))
+    )
+
+
+def _follows_image(node: Element, root: Element) -> bool:
+    """Whether what is just before a node is an image."""
+    image = False
+    for other in root.descendants():
+        if other is node:
+            break
+        if isinstance(other, Element):
+            image = image or other.localName in MEDIA
+        elif isinstance(other, Text) and other.data.strip():
+            image = False
+    return image
+
+
+def _last_headings(root: Element) -> int:
+    """How many headings there are at the end, with nothing between them."""
+    count = 0
+    for node in root.descendants():
+        if isinstance(node, Element):
+            if node.localName in HEADINGS:
+                count += 1
+            elif node.localName in MEDIA:
+                count = 0
+        elif (
+            isinstance(node, Text)
+            and node.data.strip()
+            and not any(parent.localName in HEADINGS for parent in ancestors(node))
+        ):
+            count = 0
+    return count
+
+
+def _is_after_article(node: Element, last: Element, root: Element) -> bool:
     if node.localName == "hr":
         return True
     if node.localName in HEADINGS:
         return (
             last.localName not in MEDIA
             and len(text_of(node)) <= _SHORT_HEADING
+            and not _SENTENCE_END.search(text_of(node))
             and not node.getElementsByTagName("a")  # one of a list of titles
+            and _last_headings(root) <= _LAST_HEADINGS
         )
     if node.localName not in _BLOCKS:
         return False
-    return _is_teasers(node) or (
-        bool(_COPYRIGHT.search(_name(node)))
-        and len(text_of(node)) < _SMALL_BOX
-        and not any(parent.localName == "figure" for parent in ancestors(node))
-    )
+    return _is_teasers(node) or (_is_copyright(node) and not _follows_image(node, root))
 
 
 def trim_end(root: Element) -> None:
@@ -461,7 +539,7 @@ def trim_end(root: Element) -> None:
         for node in [last, *ancestors(last)]:
             if node is root:
                 return
-            if _is_after_article(node, last):
+            if _is_after_article(node, last, root):
                 if len(text_of(node)) == length:
                     return  # there is nothing else
                 remove_with_empty_parents([node], root)
@@ -488,20 +566,38 @@ def is_text_box(node: Element) -> bool:
     return paragraphs >= len(text_of(node)) * _TEXT_BOX_PARAGRAPHS
 
 
+def _kind(box: Element) -> dict[str, str]:
+    """What a page says of a box, except what is only of that one, as its position."""
+    return {
+        name: value.strip()
+        for name, value in box.attributes.items()
+        if name not in _NOT_KIND
+        and value.strip()
+        and (name == "class" or not re.search(r"\d", value))
+    }
+
+
 def is_more_text(sibling: Element, article: Element) -> bool:
     """Whether a box next to the article, which is a text box, is more of its text.
 
     Some sites put every few paragraphs in a box, with the ads between them.
     Readability.js joins those with a score of 10 or more, and in a short article one or
-    two paragraphs do not get there.
+    two paragraphs do not get there. The page has to say that both boxes are of the same
+    kind: if they have no class or the like, the other can be a notice about cookies.
     """
     return (
         sibling.contentScore is not None
         and sibling.contentScore >= (article.contentScore or 0) * _SIBLING_SCORE
         and sibling.tagName == article.tagName
-        and sibling.className == article.className
+        and bool(kind := _kind(article))
+        and kind == _kind(sibling)
         and is_text_box(sibling)
     )
+
+
+def _documents(node: Element) -> int:
+    links = node.getElementsByTagName("a")
+    return sum(bool(_DOCUMENT.search(a.getAttribute("href") or "")) for a in links)
 
 
 def choose_attempt(attempts: Iterable[Element], article: Element) -> Element:
@@ -523,18 +619,26 @@ def choose_attempt(attempts: Iterable[Element], article: Element) -> Element:
             and added - added_rest >= added * _ADDED_LINKS
             and added_rest <= attempt_rest * _ADDED_REST
             and any(map(is_prose, attempt.getElementsByTagName("p")))
+            and _documents(attempt) == _documents(article)
         ):
             return attempt
     return article
 
 
+def _video(player: Element) -> str:
+    return player.getAttribute("src") or player.getAttribute("data") or ""
+
+
 def whole_page(body: Element, article: Element | None) -> Element:
     """The page without its menus and the like, for those that are not articles.
 
-    `article` is the little that was found, whose images are kept.
+    `article` is the little that was found, whose images and videos are kept.
     """
+    players = article.getElementsByTagName(*_PLAYERS) if article else []
+    videos = {_video(player) for player in players} - {""}
     for node in body.getElementsByTagName(*_NOT_CONTENT):
-        node.remove()
+        if node.localName not in _PLAYERS or _video(node) not in videos:
+            node.remove()
     remove_menus(body)
     for node in body.getElementsByTagName(*_BLOCKS):
         name = _name(node)
@@ -591,6 +695,15 @@ def _remove_lonely_headings(body: Element) -> None:
         last.remove()
 
 
+def _is_mostly_menus(article: Element, threshold: int) -> bool:
+    """Whether there are menus in it, and too little besides them and the links."""
+    menus = _menus(article)
+    in_menus = sum(len(text_of(menu)) for menu in menus)
+    in_links = link_length(article) - sum(map(link_length, menus))
+    rest = len(text_of(article)) - in_menus - in_links
+    return bool(menus) and rest < max(threshold, in_menus)
+
+
 def choose_page(
     article: Element | None, whole: Element, threshold: int
 ) -> Element | None:
@@ -599,17 +712,15 @@ def choose_page(
     When Readability.js finds less than `threshold` characters, it ends up taking all
     of the page, and what makes it long are the menus.
     """
+    has_menus = False
     if article is not None:
         remove_skip_links(article)
+        # Before the breadcrumbs go: with them, they tell that it is not an article.
+        has_menus = _is_mostly_menus(article, threshold)
         remove_breadcrumbs(article)
-        if _is_empty(article) or _is_piece_of_menu(article):
+        if _is_empty(article) or (_is_piece_of_menu(article) and text_of(whole)):
             article = None
-    if article is None or not (menus := _menus(article)):
-        return whole if is_too_little(article, whole) else article
-    in_menus = sum(len(text_of(menu)) for menu in menus)
-    in_links = link_length(article) - sum(map(link_length, menus))
-    rest = len(text_of(article)) - in_menus - in_links
-    if rest >= max(threshold, in_menus):
+    if article is None or not has_menus:
         return whole if is_too_little(article, whole) else article
     # The page of a forum, say, is a list of links, and `whole` does not have them.
     remove_menus(article)

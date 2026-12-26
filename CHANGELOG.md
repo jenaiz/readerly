@@ -9,9 +9,22 @@ By default the result is still the one of Readability.js.
 
 ### Fixed
 
+- `use_whole_page` removed parts of some articles, most of them since 0.3.2, because of
+  their name or shape. These stay now:
+    - an article in a box with a name such as "has-breadcrumbs";
+    - lines that are repeated, as in the chorus of a song, a list of exercises or a log;
+    - at the end, a list of headings such as a programme, a heading that is a sentence, a
+      section about copyright, the credit of an image and a list of links without images;
+    - the only paragraph of a short page, such as that of a video, if it has breadcrumbs;
+    - the links to documents of a short article, and its video if there is a menu in it;
+    - a list of links that is all there is in the page, such as the dishes of a
+      restaurant. The result was `None`.
 - `use_whole_page` finds all the text of a short article whose paragraphs are in several
-  boxes, as in the short news of spiegel.de. Readability.js takes the box with most text,
-  and leaves out the ones next to it if they are short.
+  boxes of the same kind, as in the short news of spiegel.de. Readability.js takes the box
+  with the highest score, and leaves out the ones next to it if theirs is low.
+- `skip_repeated_images` took some different images for copies: those told apart by a
+  parameter such as `q=` or `h=` that is not a size, by a number such as "w10", or, without
+  a description, by their proportions.
 
 ## 0.3.2 - 2026-12-26
 
