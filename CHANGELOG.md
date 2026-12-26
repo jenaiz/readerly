@@ -15,6 +15,7 @@ By default the result is still the one of Readability.js.
     - lines that are repeated, as in the chorus of a song, a list of exercises or a log;
     - at the end, a list of headings such as a programme, a heading that is a sentence, a
       section about copyright, the credit of an image and a list of links without images;
+    - the only paragraph of a short page, such as that of a video, if it has breadcrumbs;
     - the links to documents of a short article, and its video if there is a menu in it;
     - a list of links that is all there is in the page, such as the dishes of a
       restaurant. The result was `None`.

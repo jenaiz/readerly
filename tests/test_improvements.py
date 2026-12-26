@@ -8,6 +8,7 @@ import pytest
 from readerly import Readability
 from readerly._dom import Element
 from readerly._improvements import (
+    choose_page,
     find_lazy_images,
     remove_breadcrumbs,
     skip_junk_images,
@@ -590,6 +591,17 @@ def test_a_short_article_with_a_pager_keeps_its_video() -> None:
     assert "embed/bees" in found
     assert "ads.example" not in found
     assert "The next one" not in found
+
+
+def test_breadcrumbs_do_not_hide_that_the_text_is_missing() -> None:
+    """A title and a date with the path of the page, as in the videos of bild.de. What
+    tells that it is not the article is the path.
+    """
+    path = f"<nav aria-label=Breadcrumb><ol><li>{HOME}</li></ol></nav>"
+    title = "<h2>The bees are back at the old mill</h2><time>06.08.2026 - 10:53</time>"
+    whole = body(f"{title}<p>{FIRST}</p>")
+    assert choose_page(body(path + title), whole, 500) is whole
+    assert choose_page(article := body(title), whole, 500) is article
 
 
 def test_the_menu_of_a_restaurant() -> None:

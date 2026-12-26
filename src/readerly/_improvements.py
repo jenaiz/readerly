@@ -695,6 +695,15 @@ def _remove_lonely_headings(body: Element) -> None:
         last.remove()
 
 
+def _is_mostly_menus(article: Element, threshold: int) -> bool:
+    """Whether there are menus in it, and too little besides them and the links."""
+    menus = _menus(article)
+    in_menus = sum(len(text_of(menu)) for menu in menus)
+    in_links = link_length(article) - sum(map(link_length, menus))
+    rest = len(text_of(article)) - in_menus - in_links
+    return bool(menus) and rest < max(threshold, in_menus)
+
+
 def choose_page(
     article: Element | None, whole: Element, threshold: int
 ) -> Element | None:
@@ -703,17 +712,15 @@ def choose_page(
     When Readability.js finds less than `threshold` characters, it ends up taking all
     of the page, and what makes it long are the menus.
     """
+    has_menus = False
     if article is not None:
         remove_skip_links(article)
+        # Before the breadcrumbs go: with them, they tell that it is not an article.
+        has_menus = _is_mostly_menus(article, threshold)
         remove_breadcrumbs(article)
         if _is_empty(article) or (_is_piece_of_menu(article) and text_of(whole)):
             article = None
-    if article is None or not (menus := _menus(article)):
-        return whole if is_too_little(article, whole) else article
-    in_menus = sum(len(text_of(menu)) for menu in menus)
-    in_links = link_length(article) - sum(map(link_length, menus))
-    rest = len(text_of(article)) - in_menus - in_links
-    if rest >= max(threshold, in_menus):
+    if article is None or not has_menus:
         return whole if is_too_little(article, whole) else article
     # The page of a forum, say, is a list of links, and `whole` does not have them.
     remove_menus(article)
