@@ -60,7 +60,8 @@ By default the result is the one of Readability.js. These options improve on it:
 article = Readability(
     html,
     url,
-    use_whole_page=True,  # no menus and the like; if it is not an article, the page
+    use_whole_page=True,  # if it is not an article, the page without its menus
+    tidy_article=True,  # all of a short article, and not what is around it
     find_lazy_images=True,  # find more of the images that load with a script
     unwrap_headings=True,  # keep the headings of Wikipedia and others
     skip_junk_images=True,  # remove tracking pixels and spacers
@@ -68,7 +69,7 @@ article = Readability(
 ).parse()
 ```
 
-With the five on, the F1 score of the text goes up by 0.010 on average, between 0.008 and
+With the six on, the F1 score of the text goes up by 0.010 on average, between 0.008 and
 0.012 in six samples of 1000 pages. It is a small gain because most pages do not change:
 it comes above all from those that are not articles. In some samples the images were
 slightly less precise, and each page takes about 16 ms more. The

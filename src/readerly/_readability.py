@@ -51,6 +51,7 @@ from readerly._improvements import (
     remove_tickers,
     skip_junk_images,
     skip_repeated_images,
+    tidy_article,
     trim_end,
     unwrap_headings,
     whole_page,
@@ -165,10 +166,11 @@ class Readability:
     - `skip_repeated_images`: keep one of the copies of an image for several screens.
     - `find_lazy_images`: find the address of more images that load with a script.
     - `use_whole_page`: if almost nothing is found, or only the menus, return the page
-      without its menus. It also finds all the text of a short article that is split in
-      boxes, and leaves out what is around the article: the links to other pages that a
-      short one gets, those to skip a part of the page, the breadcrumbs, the boxes of
-      breaking news and what is left after the text.
+      without its menus.
+    - `tidy_article`: find all the text of a short article that is split in boxes, and
+      leave out what is around an article: the links to other pages that a short one
+      gets, those to skip a part of the page, the breadcrumbs, the boxes of breaking
+      news and what is left after the text.
     """
 
     FLAG_STRIP_UNLIKELYS = 0x1
@@ -366,6 +368,7 @@ class Readability:
         skip_repeated_images: bool = False,
         find_lazy_images: bool = False,
         use_whole_page: bool = False,
+        tidy_article: bool = False,
     ) -> None:
         self._doc = html if isinstance(html, Document) else parse_document(html, url)
         self._articleTitle = ""
@@ -394,6 +397,7 @@ class Readability:
         self._skipRepeatedImages = skip_repeated_images
         self._findLazyImages = find_lazy_images
         self._useWholePage = use_whole_page
+        self._tidyArticle = tidy_article
 
         # Start with all flags set
         self._flags = (
@@ -422,7 +426,7 @@ class Readability:
             skip_junk_images(articleContent)
         if self._skipRepeatedImages:
             skip_repeated_images(articleContent)
-        if self._useWholePage:
+        if self._tidyArticle:
             trim_end(articleContent)
 
         # Readability cannot open relative uris so we convert them to absolute uris.
@@ -1235,7 +1239,7 @@ class Readability:
             parentOfTopCandidate = _parent(topCandidate)
             # Not in the next attempts, which leave in menus, forms and the like.
             joinText = (
-                self._useWholePage and not self._attempts and is_text_box(topCandidate)
+                self._tidyArticle and not self._attempts and is_text_box(topCandidate)
             )
 
             # JS: `children` is live and the index goes back when a sibling is moved;
@@ -2214,11 +2218,10 @@ class Readability:
     def _wholePageIfBetter(
         self, articleContent: Element | None, body: Element
     ) -> Element | None:
-        if articleContent:
-            attempts = [attempt for _, attempt in self._attempts]
-            articleContent = choose_attempt(attempts, articleContent)
         whole = whole_page(body, articleContent)
-        chosen = choose_page(articleContent, whole, self._charThreshold)
+        chosen = choose_page(
+            articleContent, whole, self._charThreshold, tidy=self._tidyArticle
+        )
         if chosen is not whole:
             return chosen
         self._cleanStyles(whole)
@@ -2271,13 +2274,19 @@ class Readability:
 
         body = self._doc.body
         copy = None
-        if self._useWholePage and body:
+        if self._tidyArticle and body:
             remove_tickers(body)
+        if self._useWholePage and body:
             copy = self._doc.createElement("body")
             copy.replaceChildren(reparsed_children(body))
         articleContent = self._grabArticle()
+        if self._tidyArticle and articleContent:
+            attempts = [attempt for _, attempt in self._attempts]
+            articleContent = choose_attempt(attempts, articleContent)
         if copy is not None:
             articleContent = self._wholePageIfBetter(articleContent, copy)
+        elif self._tidyArticle and articleContent:
+            articleContent = tidy_article(articleContent)
         if not articleContent:
             return None
 

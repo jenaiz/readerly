@@ -66,7 +66,7 @@ differ there, the text is almost the same: the F1 of its words is 0.97 or more.
 
 There are six samples of WebMainBench, of 1000 pages each. The first five were used to
 write the options and to correct them. The sixth one, made for 0.3.2, is only for the
-final numbers: no rule was changed after seeing it. Changes with the five options
+final numbers: no rule was changed after seeing it. Changes with all the options
 together, in 0.3.2:
 
 | | first | second | third | fourth | fifth | sixth |
@@ -83,7 +83,19 @@ No other metric gets worse, except that a page with only links to skip a part of
 text now. It takes about 16 ms more per page, almost all because of `use_whole_page`. One
 by one:
 
-- `use_whole_page`: in 0.3.1, in the first five samples, the text was better in 105 pages
+- `use_whole_page` and `tidy_article`: until 0.3.3 they were one option, `use_whole_page`,
+  and both together give the same as it did. Each one alone, against no options, in the six
+  samples and Zyte (6181 pages):
+
+  | | pages that change | text better | worse | sum of F1 |
+  |---|---|---|---|---|
+  | `use_whole_page` | 124 | 101 | 15 | +51.53 |
+  | `tidy_article` | 312 | 128 | 19 | +7.03 |
+  | both | 416 | 219 | 31 | +58.53 |
+
+  `tidy_article` loses 15 of the headings of the articles, and takes out 158 that are not
+  of them. What follows is the history of the old option.
+- The old `use_whole_page`: in 0.3.1, in the first five samples, the text was better in 105 pages
   and worse in 16. Until 0.2.0 it did nothing when
   what Readability.js found was the menus, as in the videos of welt.de and bild.de. Those
   pages are not in the samples; `tests/test_improvements.py` has small ones like them.
