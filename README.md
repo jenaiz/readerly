@@ -60,7 +60,7 @@ By default the result is the one of Readability.js. These options improve on it:
 article = Readability(
     html,
     url,
-    use_whole_page=True,  # if it is not an article, the page without its menus
+    use_whole_page=True,  # no menus and the like; if it is not an article, the page
     find_lazy_images=True,  # find more of the images that load with a script
     unwrap_headings=True,  # keep the headings of Wikipedia and others
     skip_junk_images=True,  # remove tracking pixels and spacers

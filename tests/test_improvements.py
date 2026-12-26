@@ -354,35 +354,46 @@ REST = (
 )
 
 
-def split_article(box: str) -> str:
+def split_article(box: str, kind: str = "data-area=text data-pos=9") -> str:
     """The first paragraph and the others in two boxes, as in the short news of
     spiegel.de.
     """
-    rest = f"<div><div><p>{REST}</p></div></div>"
+    rest = f"<div {kind}><div><p>{REST}</p></div></div>"
     return f"<body><main><div>{box}<section></section>{rest}</div></main></body>"
 
 
-def test_a_short_article_split_in_boxes() -> None:
-    page = split_article(f"<div><div><p>{FIRST}</p></div></div>")
-    assert words(page) == REST  # as in Readability.js
+@pytest.mark.parametrize("kind", ["class=text", "data-area=text data-pos=2"])
+def test_a_short_article_split_in_boxes(kind: str) -> None:
+    box = f"<div {kind}><div><p>{FIRST}</p></div></div>"
+    page = split_article(box, kind.replace("2", "9"))
     assert words(page, use_whole_page=True) == FIRST + REST
+    if "data" in kind:  # the same class is enough for Readability.js
+        assert words(page) == REST
 
 
 @pytest.mark.parametrize(
     "box",
     [
-        f"<div class=note><div><p>{FIRST}</p></div></div>",
-        f"<section><p>{FIRST} So it was, they say, and so it is.</p></section>",
-        f"<div><div><p>{FIRST}</p></div><ul><li>{FIRST}</ul></div>",
-        f"<div><div><p>{FIRST} <a href=/mill>{FIRST[:70]}</a></p></div></div>",
-        "<div><div><p>Photo: the mill, the bridge and the school</p></div></div>",
+        f"<div data-area=notice><div><p>{FIRST}</p></div></div>",
+        f"<div class=note data-area=text><div><p>{FIRST}</p></div></div>",
+        f"<section data-area=text><p>{FIRST} So it was, they say, and so it is.</p>"
+        "</section>",
+        f"<div data-area=text><div><p>{FIRST}</p></div><ul><li>{FIRST}</ul></div>",
+        "<div data-area=text><div><p>Photo: the mill, the bridge and the school</p>"
+        "</div></div>",
     ],
-    ids=["class", "tag", "list", "links", "short"],
+    ids=["kind", "class", "tag", "list", "short"],
 )
 def test_a_box_that_is_not_more_text(box: str) -> None:
     page = split_article(box)
     assert words(page) == REST
     assert words(page, use_whole_page=True) == REST
+
+
+def test_two_boxes_without_a_name_are_not_joined() -> None:
+    """The other one can be a notice about cookies."""
+    page = split_article(f"<div><div><p>{FIRST}</p></div></div>", kind="")
+    assert words(page, use_whole_page=True) == words(page) == REST
 
 
 SKIP = "Skip the player and go on with the article"
@@ -479,7 +490,7 @@ TEASERS = "".join(
         "<hr>",
         "<h3>Subscribe to read</h3><section><h5>The comments</h5></section>",
         "<div class=c-copyright>©<div>The company. All rights reserved.</div></div>",
-        "<p class=copyright>The company</p><hr>",
+        "<p class=copyright>The company. All rights reserved.</p><hr>",
         f"<section><h4>Columns</h4><div>{TEASERS}</div><a href=/c>All</a></section>",
     ],
 )
@@ -509,6 +520,99 @@ def test_the_end_that_is_of_the_article(end: str) -> None:
     before = article.innerHTML
     trim_end(article)
     assert article.innerHTML == before
+
+
+PROGRAMME = (
+    "<h2>Friday</h2><h3>10:00 Opening, main hall</h3><h3>11:00 The bees</h3>"
+    "<h3>12:00 Lunch</h3>"
+)
+READ = "<h3><a href=/1>A walk to the sea</a></h3><h3><a href=/2>Why bees dance</a></h3>"
+
+
+@pytest.mark.parametrize(
+    "piece",
+    [
+        f"<div class=chorus>{f'<p>{NEWS}</p>' * 3}<p>Oh, my love</p></div>",
+        f"<ul>{'<li>10 push-ups, then rest 30 seconds</li>' * 3}</ul>",
+        f"<section id=breadcrumb><h2>Breadcrumb</h2><p>{FIRST} <a href=/n>See the "
+        "navigation of the site</a>.</p></section>",
+        PROGRAMME,
+        "<h3>Enjoy your meal!</h3>",
+        "<h3>\u8c22\u8c22\u5927\u5bb6\u7684\u9605\u8bfb\u3002</h3>",
+        "<section id=copyright><h2>2. Copyright</h2><p>The texts and the photos belong "
+        "to their authors, and all rights are reserved.</p></section>",
+        "<div><img src=mill.jpg><p class=image-copyright>\u00a9 Jane Doe</p></div>",
+        f"<section><h2>What I have read this week</h2>{READ}<h3><a href=/3>The mill of "
+        "the river</a></h3></section>",
+    ],
+    ids=[
+        "chorus",
+        "exercises",
+        "section named breadcrumb",
+        "programme",
+        "last words",
+        "last words in Chinese",
+        "section about copyright",
+        "credit of an image",
+        "links of the author",
+    ],
+)
+def test_what_an_article_has_stays(piece: str) -> None:
+    """The names and shapes that the rules look for, in a text that has them itself."""
+    page = f"<body><article>{LONG}{LONG}{piece}</article></body>"
+    assert content(page, use_whole_page=True) == content(page)
+
+
+def test_an_article_in_a_box_named_breadcrumbs() -> None:
+    page = (
+        "<body><header><a href=/>Home</a></header><div class='content has-breadcrumbs'>"
+        f"<h1>Road closed</h1><p>{FIRST} Please use the <a href=/map>road of the "
+        "north</a>.</p></div></body>"
+    )
+    assert "old mill" in words(page, use_whole_page=True)
+
+
+def test_a_short_notice_keeps_its_documents() -> None:
+    files = "".join(f"<li><a href=/{i}.pdf>Annex number {i}</a>" for i in range(6))
+    box = f"<div class=related-documents><h2>Documents</h2><ul>{files}</ul></div>"
+    page = f"<body><article><p>{FIRST} {FIRST}</p>{box}</article></body>"
+    assert "Annex number 5" in words(page)
+    assert words(page, use_whole_page=True) == words(page)
+
+
+def test_a_short_article_with_a_pager_keeps_its_video() -> None:
+    video = "<iframe src=https://www.youtube.com/embed/bees></iframe>"
+    pager = "<nav><a href=/1>The one before</a> <a href=/2>The next one</a></nav>"
+    other = "<iframe src=https://ads.example/1></iframe>"
+    text = f"<p>{FIRST}</p>{video}<p>{FIRST}</p>{pager}"
+    page = f"<body><article>{text}</article>{other}</body>"
+    found = content(page, use_whole_page=True)
+    assert "embed/bees" in found
+    assert "ads.example" not in found
+    assert "The next one" not in found
+
+
+def test_the_menu_of_a_restaurant() -> None:
+    dishes = ("Soup of the day", "Grilled trout", "Apple cake", "Coffee")
+    links = "".join(f"<li><a href=/{i}>{dish}</a>" for i, dish in enumerate(dishes))
+    page = f"<body><h1>The Old Mill</h1><ul class=lunch-menu>{links}</ul></body>"
+    assert "Grilled trout" in words(page, use_whole_page=True)
+
+
+@pytest.mark.parametrize(
+    "sources",
+    [
+        [f"/images?q=tbn:{name}" for name in ("Qaaa", "Rbbb", "Sccc")],
+        [f"/thumb.php?h={name}" for name in ("a81bc", "77e0d")],
+        [f"/sales-w{week}.png" for week in (10, 11, 12)],
+        ["/rug-120x180.jpg", "/rug-160x160.jpg", "/rug-300x200.jpg"],
+    ],
+    ids=["query", "hash", "week", "shape"],
+)
+def test_images_that_are_not_repeated(sources: list[str]) -> None:
+    images = "".join(f'<img src="{source}">' for source in sources)
+    page = f"<body><article>{LONG}<p>{images}</p>{LONG}</article></body>"
+    assert content(page, skip_repeated_images=True).count("<img") == len(sources)
 
 
 def test_the_end_before_a_tracking_pixel() -> None:
@@ -542,7 +646,7 @@ def test_a_piece_of_a_menu_is_not_an_article() -> None:
         "<h3>More</h3><hr>" * 10_000,
         "<ul class=breadcrumb><li><a href=/>Home</a></ul>" * 10_000,
         f"<div><p>{NEWS}</p>" * 300,
-        f"<div><div><p>{FIRST}</p></div></div>" * 5_000,
+        f"<div class=text><div><p>{FIRST}</p></div></div>" * 5_000,
     ],
     ids=["ticker", "end", "breadcrumbs", "nested", "boxes"],
 )

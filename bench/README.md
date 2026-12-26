@@ -97,11 +97,13 @@ by one:
   costs up to 0.0014 of the recall of the headings. In the fifth sample the F1 of the text
   goes down by 0.0004. Most of the pages that lose do it because the breadcrumbs were the
   only place with the title.
-  Since 0.3.3 it also joins the boxes of text of a short article. The rule acts in very few
-  pages: against 0.3.2, in the six samples and Zyte, the F1 of the text is better in 3
-  pages and worse in none, and the headings and images do not get worse. The sixth sample
-  does not change. Pages like those it was made for, the short news of spiegel.de, are not
-  in the samples: of 24 of them downloaded on 2026-12-26, 11 were cut before.
+  Since 0.3.3 it removes less: a review found that some rules of 0.3.2 also removed parts
+  of articles with the same names or shapes, such as a chorus or a programme. It also joins
+  the boxes of text of a short article. Against 0.3.2, in the six samples and Zyte, the
+  text is better in 13 pages and worse in 18, and the sum of F1 does not change. The price
+  is 61 more headings that are not of the article. Pages like those it was corrected for
+  are almost not in the samples, so `tests/test_improvements.py` has small ones: a rule
+  that is good for these numbers can still be bad for them.
 - `skip_repeated_images`: it removes 28 copies in 13 of the 5000 pages, and none of the
   annotated images is lost. The scores do not change, because they count each image once.
 
