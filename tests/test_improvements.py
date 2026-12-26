@@ -339,6 +339,52 @@ def test_a_short_list_keeps_its_links() -> None:
     assert "number 39" in words(page, use_whole_page=True)
 
 
+FIRST = (
+    "The hive is near the old mill, not far from the river. Nobody had seen so many "
+    "bees there since the summer in which the bridge was built."
+)
+REST = (
+    "The keeper, who has looked after them for years, says that the winter was mild, "
+    "that the lime trees bloomed early, and that the honey, the first of the year, "
+    "will be ready in June. The village, the school, the mill and the inn will have "
+    "some. Last year there was none, because the rain did not stop until August, and "
+    "the bees stayed at home. This time they leave in the morning, one after the "
+    "other, look for flowers in the fields, and come back at noon with the first "
+    "pollen of the day. The others wait for them at the door, and then all is quiet."
+)
+
+
+def split_article(box: str) -> str:
+    """The first paragraph and the others in two boxes, as in the short news of
+    spiegel.de.
+    """
+    rest = f"<div><div><p>{REST}</p></div></div>"
+    return f"<body><main><div>{box}<section></section>{rest}</div></main></body>"
+
+
+def test_a_short_article_split_in_boxes() -> None:
+    page = split_article(f"<div><div><p>{FIRST}</p></div></div>")
+    assert words(page) == REST  # as in Readability.js
+    assert words(page, use_whole_page=True) == FIRST + REST
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        f"<div class=note><div><p>{FIRST}</p></div></div>",
+        f"<section><p>{FIRST} So it was, they say, and so it is.</p></section>",
+        f"<div><div><p>{FIRST}</p></div><ul><li>{FIRST}</ul></div>",
+        f"<div><div><p>{FIRST} <a href=/mill>{FIRST[:70]}</a></p></div></div>",
+        "<div><div><p>Photo: the mill, the bridge and the school</p></div></div>",
+    ],
+    ids=["class", "tag", "list", "links", "short"],
+)
+def test_a_box_that_is_not_more_text(box: str) -> None:
+    page = split_article(box)
+    assert words(page) == REST
+    assert words(page, use_whole_page=True) == REST
+
+
 SKIP = "Skip the player and go on with the article"
 
 
@@ -496,8 +542,9 @@ def test_a_piece_of_a_menu_is_not_an_article() -> None:
         "<h3>More</h3><hr>" * 10_000,
         "<ul class=breadcrumb><li><a href=/>Home</a></ul>" * 10_000,
         f"<div><p>{NEWS}</p>" * 300,
+        f"<div><div><p>{FIRST}</p></div></div>" * 5_000,
     ],
-    ids=["ticker", "end", "breadcrumbs", "nested"],
+    ids=["ticker", "end", "breadcrumbs", "nested", "boxes"],
 )
 def test_the_edges_of_hostile_pages(pieces: str) -> None:
     started = time.process_time()

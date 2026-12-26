@@ -3,6 +3,16 @@
 The format is the one of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.3 - 2026-12-26
+
+By default the result is still the one of Readability.js.
+
+### Fixed
+
+- `use_whole_page` finds all the text of a short article whose paragraphs are in several
+  boxes, as in the short news of spiegel.de. Readability.js takes the box with most text,
+  and leaves out the ones next to it if they are short.
+
 ## 0.3.2 - 2026-12-26
 
 By default the result is still the one of Readability.js.
