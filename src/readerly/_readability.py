@@ -46,8 +46,10 @@ from readerly._improvements import (
     choose_attempt,
     choose_page,
     find_lazy_images,
+    remove_tickers,
     skip_junk_images,
     skip_repeated_images,
+    trim_end,
     unwrap_headings,
     whole_page,
 )
@@ -161,8 +163,9 @@ class Readability:
     - `skip_repeated_images`: keep one of the copies of an image for several screens.
     - `find_lazy_images`: find the address of more images that load with a script.
     - `use_whole_page`: if almost nothing is found, or only the menus, return the page
-      without its menus. It also leaves out the links to other pages that a short
-      article gets, and those to skip a part of the page.
+      without its menus. It also leaves out what is around the article: the links to
+      other pages that a short one gets, those to skip a part of the page, the
+      breadcrumbs, the boxes of breaking news and what is left after the text.
     """
 
     FLAG_STRIP_UNLIKELYS = 0x1
@@ -416,6 +419,8 @@ class Readability:
             skip_junk_images(articleContent)
         if self._skipRepeatedImages:
             skip_repeated_images(articleContent)
+        if self._useWholePage:
+            trim_end(articleContent)
 
         # Readability cannot open relative uris so we convert them to absolute uris.
         self._fixRelativeUris(articleContent)
@@ -2257,6 +2262,7 @@ class Readability:
         body = self._doc.body
         copy = None
         if self._useWholePage and body:
+            remove_tickers(body)
             copy = self._doc.createElement("body")
             copy.replaceChildren(reparsed_children(body))
         articleContent = self._grabArticle()

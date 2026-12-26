@@ -36,7 +36,9 @@ if is_probably_readerable(html):
 article, such as a home page or a product, it returns the best it finds, which can be very
 little, or the menus of the page. With `use_whole_page=True`, in that case you get the page
 without its menus, and `None` if it has only menus. The option also leaves out the links to
-other pages that a short article can get at its end, and those such as "Skip to content".
+other pages that a short article can get at its end, those such as "Skip to content", the
+breadcrumbs, the moving boxes of breaking news, and what is left after the text, such as
+the copyright of the site.
 
 ## Use the article
 

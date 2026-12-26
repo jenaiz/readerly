@@ -306,6 +306,25 @@ _SKIP_LINK = re.compile(
 # links, and the rest of the text grows less than this.
 _ADDED_LINKS = 0.5
 _ADDED_REST = 0.25
+_BREADCRUMBS = re.compile(r"\bbread-?crumbs?\b", re.IGNORECASE)
+_COPYRIGHT = re.compile(r"\bcopyright\b", re.IGNORECASE)
+_NAVIGATION = re.compile(r"\b(?:nav|navbar|navigation|menu)\b", re.IGNORECASE)
+# A line that is this many times in a row, to move across the screen, and what the box
+# of those lines can have besides them.
+_TICKER_TIMES = 3
+_TICKER_LINE = 20
+_TICKER_REST = 40
+_TICKER_LINES = frozenset(["P", "DIV", "SPAN", "LI", "A"])
+# A box longer than this is not only breadcrumbs or a copyright.
+_SMALL_BOX = 300
+# At the end of an article: how many pieces to remove at most, and the length of a
+# heading that is not a paragraph written as one.
+_TRIMS = 20
+_SHORT_HEADING = 40
+
+
+def _name(node: Element) -> str:
+    return f"{node.className} {node.id}".replace("_", "-")
 
 
 def _is_menu(node: Element) -> bool:
@@ -315,8 +334,7 @@ def _is_menu(node: Element) -> bool:
 def _is_skip_link(link: Element) -> bool:
     """Whether it is a "skip to content", for those who read with the keyboard."""
     address = link.getAttribute("href") or ""
-    name = f"{link.className} {link.id}".replace("_", "-")
-    return address.startswith("#") and bool(_SKIP_LINK.search(name))
+    return address.startswith("#") and bool(_SKIP_LINK.search(_name(link)))
 
 
 def _is_link_list(node: Element) -> bool:
@@ -340,6 +358,120 @@ def remove_menus(root: Element) -> None:
 def remove_skip_links(root: Element) -> None:
     links = root.getElementsByTagName("a")
     remove_with_empty_parents(filter(_is_skip_link, links), root)
+
+
+def remove_breadcrumbs(root: Element) -> None:
+    """Remove the path of the page in the site, such as "Home > Sport > Tennis"."""
+    found = [
+        node
+        for node in root.descendants()
+        if isinstance(node, Element)
+        and _BREADCRUMBS.search(f"{_name(node)} {node.getAttribute('aria-label')}")
+        and len(text_of(node)) < _SMALL_BOX
+        and link_length(node)  # or else it can be the title of the page
+    ]
+    remove_with_empty_parents(found, root)
+
+
+def remove_tickers(root: Element) -> None:
+    """Remove the boxes of breaking news, which repeat a line to move it."""
+    found: list[Element] = []
+    for box in [n for n in root.descendants() if isinstance(n, Element)]:
+        if box.tagName in ("TD", "TH"):
+            continue
+        times, last = 0, ""
+        for child in box.children:
+            line = text_of(child) if child.tagName in _TICKER_LINES else ""
+            times = times + 1 if line and line == last else 1
+            last = line
+            if times >= _TICKER_TIMES and len(line) >= _TICKER_LINE:
+                break
+        else:
+            continue
+        lines = sum(len(line) for c in box.children if (line := text_of(c)) == last)
+        ticker = None
+        for parent in [box, *ancestors(box)]:
+            if (
+                parent is root
+                or parent.tagName in ("MAIN", "ARTICLE", "BODY")
+                or len(text_of(parent)) - lines > _TICKER_REST
+            ):
+                break
+            ticker = parent
+        if ticker is not None and not ticker.getElementsByTagName("img"):
+            found.append(ticker)
+    remove_with_empty_parents(found, root)
+
+
+def _last_piece(root: Element) -> Element | None:
+    """The element with the last text, image or line of an article."""
+    last: Element | None = None
+    for node in root.descendants():
+        if isinstance(node, Element):
+            if node.localName in MEDIA or node.localName == "hr":
+                last = node
+        elif isinstance(node, Text) and node.data.strip():
+            last = node.parentNode if isinstance(node.parentNode, Element) else None
+    return last
+
+
+def _is_teasers(box: Element) -> bool:
+    """Whether it is a box with a title, and then the titles of other pages."""
+    if box.localName == "table" or box.getElementsByTagName("table"):
+        return False
+    titles = [t for t in box.getElementsByTagName(*HEADINGS) if text_of(t)]
+    linked = [link_length(title) >= len(text_of(title)) for title in titles]
+    has_title = len(linked) > 1 and not linked[0] and all(linked[1:])
+    return has_title and _is_link_list(box)
+
+
+def _is_after_article(node: Element, last: Element) -> bool:
+    if node.localName == "hr":
+        return True
+    if node.localName in HEADINGS:
+        return (
+            last.localName not in MEDIA
+            and len(text_of(node)) <= _SHORT_HEADING
+            and not node.getElementsByTagName("a")  # one of a list of titles
+        )
+    if node.localName not in _BLOCKS:
+        return False
+    return _is_teasers(node) or (
+        bool(_COPYRIGHT.search(_name(node)))
+        and len(text_of(node)) < _SMALL_BOX
+        and not any(parent.localName == "figure" for parent in ancestors(node))
+    )
+
+
+def trim_end(root: Element) -> None:
+    """Remove what is left after the text: a line, a heading with nothing below it, the
+    copyright of the site or the titles of other pages.
+    """
+    for _ in range(_TRIMS):
+        last = _last_piece(root)
+        if last is None or last is root:
+            return
+        length = len(text_of(root))
+        for node in [last, *ancestors(last)]:
+            if node is root:
+                return
+            if _is_after_article(node, last):
+                if len(text_of(node)) == length:
+                    return  # there is nothing else
+                remove_with_empty_parents([node], root)
+                break
+
+
+def _is_piece_of_menu(article: Element) -> bool:
+    """Whether all that was found are a few links of a menu that has no <nav>."""
+    return (
+        len(text_of(article)) < _WHOLE_MAX
+        and _is_link_list(article)
+        and any(
+            _NAVIGATION.search(_name(box))
+            for box in article.getElementsByTagName("div", "ul", "ol")
+        )
+    )
 
 
 def choose_attempt(attempts: Iterable[Element], article: Element) -> Element:
@@ -375,7 +507,7 @@ def whole_page(body: Element, article: Element | None) -> Element:
         node.remove()
     remove_menus(body)
     for node in body.getElementsByTagName(*_BLOCKS):
-        name = f"{node.className} {node.id}".replace("_", "-")
+        name = _name(node)
         if _COMMENTS.search(name) or (
             _BOILERPLATE.search(name) and len(text_of(node)) < 1000
         ):
@@ -439,7 +571,8 @@ def choose_page(
     """
     if article is not None:
         remove_skip_links(article)
-        if _is_empty(article):
+        remove_breadcrumbs(article)
+        if _is_empty(article) or _is_piece_of_menu(article):
             article = None
     if article is None or not (menus := _menus(article)):
         return whole if is_too_little(article, whole) else article
