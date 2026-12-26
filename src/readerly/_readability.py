@@ -46,6 +46,8 @@ from readerly._improvements import (
     choose_attempt,
     choose_page,
     find_lazy_images,
+    is_more_text,
+    is_text_box,
     remove_tickers,
     skip_junk_images,
     skip_repeated_images,
@@ -163,9 +165,10 @@ class Readability:
     - `skip_repeated_images`: keep one of the copies of an image for several screens.
     - `find_lazy_images`: find the address of more images that load with a script.
     - `use_whole_page`: if almost nothing is found, or only the menus, return the page
-      without its menus. It also leaves out what is around the article: the links to
-      other pages that a short one gets, those to skip a part of the page, the
-      breadcrumbs, the boxes of breaking news and what is left after the text.
+      without its menus. It also finds all the text of a short article that is split in
+      boxes, and leaves out what is around the article: the links to other pages that a
+      short one gets, those to skip a part of the page, the breadcrumbs, the boxes of
+      breaking news and what is left after the text.
     """
 
     FLAG_STRIP_UNLIKELYS = 0x1
@@ -1230,6 +1233,10 @@ class Readability:
             # Keep potential top candidate's parent node to try to get text direction of
             # it later.
             parentOfTopCandidate = _parent(topCandidate)
+            # Not in the next attempts, which leave in menus, forms and the like.
+            joinText = (
+                self._useWholePage and not self._attempts and is_text_box(topCandidate)
+            )
 
             # JS: `children` is live and the index goes back when a sibling is moved;
             # going through a copy visits the same elements.
@@ -1273,6 +1280,9 @@ class Readability:
                             and re.search(r"\.( |\Z)", nodeContent)
                         ):
                             append = True
+
+                    if joinText and not append:
+                        append = is_more_text(sibling, topCandidate)
 
                 if append:
                     self.log("Appending node:", sibling)

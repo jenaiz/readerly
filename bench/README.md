@@ -97,6 +97,11 @@ by one:
   costs up to 0.0014 of the recall of the headings. In the fifth sample the F1 of the text
   goes down by 0.0004. Most of the pages that lose do it because the breadcrumbs were the
   only place with the title.
+  Since 0.3.3 it also joins the boxes of text of a short article. The rule acts in very few
+  pages: against 0.3.2, in the six samples and Zyte, the F1 of the text is better in 3
+  pages and worse in none, and the headings and images do not get worse. The sixth sample
+  does not change. Pages like those it was made for, the short news of spiegel.de, are not
+  in the samples: of 24 of them downloaded on 2026-12-26, 11 were cut before.
 - `skip_repeated_images`: it removes 28 copies in 13 of the 5000 pages, and none of the
   annotated images is lost. The scores do not change, because they count each image once.
 

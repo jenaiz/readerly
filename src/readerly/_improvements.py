@@ -306,6 +306,12 @@ _SKIP_LINK = re.compile(
 # links, and the rest of the text grows less than this.
 _ADDED_LINKS = 0.5
 _ADDED_REST = 0.25
+# A box of text: its tag, and how much of it is in paragraphs. And the score of one with
+# more of the article, against the one of its main box: the share that Readability.js
+# asks for, without its minimum of 10.
+_TEXT_BOXES = frozenset(["DIV", "SECTION", "ARTICLE"])
+_TEXT_BOX_PARAGRAPHS = 0.8
+_SIBLING_SCORE = 0.2
 _BREADCRUMBS = re.compile(r"\bbread-?crumbs?\b", re.IGNORECASE)
 _COPYRIGHT = re.compile(r"\bcopyright\b", re.IGNORECASE)
 _NAVIGATION = re.compile(r"\b(?:nav|navbar|navigation|menu)\b", re.IGNORECASE)
@@ -471,6 +477,30 @@ def _is_piece_of_menu(article: Element) -> bool:
             _NAVIGATION.search(_name(box))
             for box in article.getElementsByTagName("div", "ul", "ol")
         )
+    )
+
+
+def is_text_box(node: Element) -> bool:
+    """Whether a box has paragraphs to read and little else."""
+    if node.tagName not in _TEXT_BOXES or not is_prose(node):
+        return False
+    paragraphs = sum(len(text_of(p)) for p in node.getElementsByTagName("p"))
+    return paragraphs >= len(text_of(node)) * _TEXT_BOX_PARAGRAPHS
+
+
+def is_more_text(sibling: Element, article: Element) -> bool:
+    """Whether a box next to the article, which is a text box, is more of its text.
+
+    Some sites put every few paragraphs in a box, with the ads between them.
+    Readability.js joins those with a score of 10 or more, and in a short article one or
+    two paragraphs do not get there.
+    """
+    return (
+        sibling.contentScore is not None
+        and sibling.contentScore >= (article.contentScore or 0) * _SIBLING_SCORE
+        and sibling.tagName == article.tagName
+        and sibling.className == article.className
+        and is_text_box(sibling)
     )
 
 

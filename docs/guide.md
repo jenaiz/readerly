@@ -35,10 +35,12 @@ if is_probably_readerable(html):
 `parse()` returns `None` only if it finds no text at all. In a page that is not an
 article, such as a home page or a product, it returns the best it finds, which can be very
 little, or the menus of the page. With `use_whole_page=True`, in that case you get the page
-without its menus, and `None` if it has only menus. The option also leaves out the links to
-other pages that a short article can get at its end, those such as "Skip to content", the
-breadcrumbs, the moving boxes of breaking news, and what is left after the text, such as
-the copyright of the site.
+without its menus, and `None` if it has only menus.
+
+The option also helps with articles. It finds all the text of a short one that is split in
+several boxes. And it leaves out the links to other pages that a short article can get at
+its end, those such as "Skip to content", the breadcrumbs, the moving boxes of breaking
+news, and what is left after the text, such as the copyright of the site.
 
 ## Use the article
 
@@ -69,7 +71,7 @@ All are off by default, and then the result is the one of Readability.js.
 
 | If you want… | use |
 |---|---|
-| something useful from pages that are not articles | `use_whole_page=True` |
+| something useful from pages that are not articles, and all the text of short articles | `use_whole_page=True` |
 | more images, if the HTML comes from the server | `find_lazy_images=True` |
 | the headings of Wikipedia and similar sites | `unwrap_headings=True` |
 | no tracking pixels | `skip_junk_images=True` |
