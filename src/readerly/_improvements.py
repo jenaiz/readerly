@@ -546,6 +546,15 @@ def trim_end(root: Element) -> None:
                 break
 
 
+def tidy_article(article: Element) -> Element | None:
+    """The article without the links to skip a part of the page and the breadcrumbs, or
+    None if there is nothing else.
+    """
+    remove_skip_links(article)
+    remove_breadcrumbs(article)
+    return None if _is_empty(article) else article
+
+
 def _is_piece_of_menu(article: Element) -> bool:
     """Whether all that was found are a few links of a menu that has no <nav>."""
     return (
@@ -556,6 +565,9 @@ def _is_piece_of_menu(article: Element) -> bool:
             for box in article.getElementsByTagName("div", "ul", "ol")
         )
     )
+
+
+# tidy_article
 
 
 def is_text_box(node: Element) -> bool:
@@ -705,21 +717,21 @@ def _is_mostly_menus(article: Element, threshold: int) -> bool:
 
 
 def choose_page(
-    article: Element | None, whole: Element, threshold: int
+    article: Element | None, whole: Element, threshold: int, *, tidy: bool = False
 ) -> Element | None:
     """The article, or the whole page if the page was not an article.
 
     When Readability.js finds less than `threshold` characters, it ends up taking all
     of the page, and what makes it long are the menus.
+
+    With `tidy`, the article is tidied too, but after looking for menus: the breadcrumbs
+    can be what tells that the text is missing.
     """
-    has_menus = False
-    if article is not None:
-        remove_skip_links(article)
-        # Before the breadcrumbs go: with them, they tell that it is not an article.
-        has_menus = _is_mostly_menus(article, threshold)
-        remove_breadcrumbs(article)
-        if _is_empty(article) or (_is_piece_of_menu(article) and text_of(whole)):
-            article = None
+    has_menus = article is not None and _is_mostly_menus(article, threshold)
+    if article is not None and tidy:
+        article = tidy_article(article)
+    if article is not None and _is_piece_of_menu(article) and text_of(whole):
+        article = None
     if article is None or not has_menus:
         return whole if is_too_little(article, whole) else article
     # The page of a forum, say, is a list of links, and `whole` does not have them.

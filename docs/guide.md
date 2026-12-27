@@ -37,12 +37,14 @@ article, such as a home page or a product, it returns the best it finds, which c
 little, or the menus of the page. With `use_whole_page=True`, in that case you get the page
 without its menus, and `None` if it has only menus.
 
-The option also changes articles, long ones too. It finds all the text of a short one that is split in
-several boxes. And it leaves out the links to other pages that a short article can get at
-its end, those such as "Skip to content", the breadcrumbs, the moving boxes of breaking
-news, and what is left after the text, such as the copyright of the site. These are
-guesses, from the names and the shape of the page: if you need the exact result of
-Readability.js for articles, leave the option off.
+With `tidy_article=True` you get cleaner articles. It finds all the text of a short one that
+is split in several boxes. And it leaves out the links to other pages that a short article
+can get at its end, those such as "Skip to content", the breadcrumbs, the moving boxes of
+breaking news, and what is left after the text, such as the copyright of the site. These
+are guesses, from the names and the shape of the page, and can remove something of the
+article: if you need the exact result of Readability.js, leave the option off.
+
+The two options are independent, and can be on at the same time.
 
 ## Use the article
 
@@ -73,7 +75,8 @@ All are off by default, and then the result is the one of Readability.js.
 
 | If you want… | use |
 |---|---|
-| something useful from pages that are not articles, and all the text of short articles | `use_whole_page=True` |
+| something useful from pages that are not articles | `use_whole_page=True` |
+| all the text of short articles, and nothing of what is around them | `tidy_article=True` |
 | more images, if the HTML comes from the server | `find_lazy_images=True` |
 | the headings of Wikipedia and similar sites | `unwrap_headings=True` |
 | no tracking pixels | `skip_junk_images=True` |

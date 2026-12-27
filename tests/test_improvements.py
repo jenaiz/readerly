@@ -275,7 +275,13 @@ def test_a_page_with_menus_and_an_image() -> None:
 def test_the_options_in_hostile_pages(piece: str) -> None:
     page = f"<body>{SUMMARY}{piece * 10_000}</body>"
     started = time.process_time()
-    content(page, use_whole_page=True, skip_repeated_images=True, skip_junk_images=True)
+    content(
+        page,
+        use_whole_page=True,
+        tidy_article=True,
+        skip_repeated_images=True,
+        skip_junk_images=True,
+    )
     assert time.process_time() - started < 10
 
 
@@ -283,7 +289,7 @@ def test_an_article_keeps_its_table_of_contents() -> None:
     contents = "<nav><p>Contents of this page</p></nav>"
     page = f"<body><div>{contents}{LONG}{LONG}</div></body>"
     assert "Contents" in content(page)
-    assert content(page, use_whole_page=True) == content(page)
+    assert content(page, use_whole_page=True, tidy_article=True) == content(page)
 
 
 def test_a_page_of_links_loses_only_its_menus() -> None:
@@ -316,7 +322,7 @@ def test_a_short_article_without_the_links_to_others() -> None:
     )
     page = short_article(others)
     assert "number 9" in words(page)  # as in Readability.js
-    found = content(page, use_whole_page=True)
+    found = content(page, tidy_article=True)
     assert "way home" in found
     assert "More videos" not in found
     assert "<img" not in found
@@ -329,7 +335,7 @@ def test_a_short_article_keeps_the_text_of_later_attempts() -> None:
     )
     page = short_article(others)
     assert "Bee 4" in words(page)
-    assert words(page, use_whole_page=True) == words(page)
+    assert words(page, use_whole_page=True, tidy_article=True) == words(page)
 
 
 def test_a_short_list_keeps_its_links() -> None:
@@ -337,7 +343,7 @@ def test_a_short_list_keeps_its_links() -> None:
     links = "".join(f"<div><a href=/t{i}>Topic number {i}</a></div>" for i in range(40))
     page = f"<body><main><p>All topics</p><div>{links}</div></main></body>"
     assert "number 39" in words(page)
-    assert "number 39" in words(page, use_whole_page=True)
+    assert "number 39" in words(page, use_whole_page=True, tidy_article=True)
 
 
 FIRST = (
@@ -367,7 +373,7 @@ def split_article(box: str, kind: str = "data-area=text data-pos=9") -> str:
 def test_a_short_article_split_in_boxes(kind: str) -> None:
     box = f"<div {kind}><div><p>{FIRST}</p></div></div>"
     page = split_article(box, kind.replace("2", "9"))
-    assert words(page, use_whole_page=True) == FIRST + REST
+    assert words(page, tidy_article=True) == FIRST + REST
     if "data" in kind:  # the same class is enough for Readability.js
         assert words(page) == REST
 
@@ -388,13 +394,13 @@ def test_a_short_article_split_in_boxes(kind: str) -> None:
 def test_a_box_that_is_not_more_text(box: str) -> None:
     page = split_article(box)
     assert words(page) == REST
-    assert words(page, use_whole_page=True) == REST
+    assert words(page, use_whole_page=True, tidy_article=True) == REST
 
 
 def test_two_boxes_without_a_name_are_not_joined() -> None:
     """The other one can be a notice about cookies."""
     page = split_article(f"<div><div><p>{FIRST}</p></div></div>", kind="")
-    assert words(page, use_whole_page=True) == words(page) == REST
+    assert words(page, use_whole_page=True, tidy_article=True) == words(page) == REST
 
 
 SKIP = "Skip the player and go on with the article"
@@ -414,13 +420,13 @@ SKIP = "Skip the player and go on with the article"
 def test_links_to_skip_a_part(link: str, kept: bool) -> None:
     page = f"<body><article><p>{link}</p>{LONG}{LONG}</article></body>"
     assert "Skip" in words(page)
-    assert ("Skip" in words(page, use_whole_page=True)) is kept
+    assert ("Skip" in words(page, tidy_article=True)) is kept
 
 
 def test_a_page_with_only_a_link_to_skip() -> None:
     page = "<body><p><a class=skip-link href=#end>Skip to the end</a></p></body>"
     assert "Skip" in words(page)
-    assert Readability(page, use_whole_page=True).parse() is None
+    assert Readability(page, tidy_article=True).parse() is None
 
 
 HOME = "<a href=/>Home</a> <a href=/sport>Sport</a>"
@@ -430,7 +436,7 @@ def test_an_article_without_its_breadcrumbs() -> None:
     path = f"<nav class=c-breadcrumb><h6>Path</h6><ol><li>{HOME}</li></ol></nav>"
     page = f"<body><main>{path}<div>{LONG}</div><div>{LONG}</div></main></body>"
     assert "Path" in words(page)
-    found = words(page, use_whole_page=True)
+    found = words(page, tidy_article=True)
     assert "Path" not in found
     assert "Sport" not in found
     assert found in words(page)
@@ -459,10 +465,18 @@ TICKER = (
 )
 
 
+def test_use_whole_page_does_not_change_an_article() -> None:
+    path = f"<nav class=breadcrumb><ol><li>{HOME}</li></ol></nav>"
+    end = "<h3>Subscribe</h3><hr>"
+    page = f"<body>{TICKER}<article>{path}{LONG}{LONG}{end}</article></body>"
+    assert content(page, use_whole_page=True) == content(page)
+    assert content(page, tidy_article=True) != content(page)
+
+
 @pytest.mark.parametrize("text", [SUMMARY, f"<p>{TEXT}</p>", LONG + LONG])
 def test_an_article_without_the_ticker(text: str) -> None:
     page = f"<body><div>{TICKER}<main><article>{text}</article></main></div></body>"
-    found = words(page, use_whole_page=True)
+    found = words(page, tidy_article=True)
     assert NEWS not in found
     assert "Breaking" not in found
     assert TEXT.split(".")[0].strip() in found
@@ -471,10 +485,10 @@ def test_an_article_without_the_ticker(text: str) -> None:
 def test_what_is_repeated_in_an_article_stays() -> None:
     refrain = f"<p>{NEWS}</p>" * 3
     page = f"<body><article>{LONG}{refrain}{LONG}</article></body>"
-    assert words(page, use_whole_page=True).count(NEWS) == 3
+    assert words(page, use_whole_page=True, tidy_article=True).count(NEWS) == 3
     images = f"<div><p>{NEWS}<img src=a.jpg></p>{refrain}</div>"
     page = f"<body><article>{LONG}{images}{LONG}</article></body>"
-    assert words(page, use_whole_page=True).count(NEWS) == 4
+    assert words(page, use_whole_page=True, tidy_article=True).count(NEWS) == 4
 
 
 TEASERS = "".join(
@@ -500,7 +514,7 @@ def test_the_end_of_an_article(end: str) -> None:
     article = body(f"<div><div>{LONG}{LONG}</div>{end}</div>")
     trim_end(article)
     assert article.innerHTML == f"<div><div>{LONG}{LONG}</div></div>"
-    found = content(page, use_whole_page=True)
+    found = content(page, tidy_article=True)
     assert "<hr" not in found
     assert "Column" not in found
     assert "company" not in found
@@ -561,7 +575,7 @@ READ = "<h3><a href=/1>A walk to the sea</a></h3><h3><a href=/2>Why bees dance</
 def test_what_an_article_has_stays(piece: str) -> None:
     """The names and shapes that the rules look for, in a text that has them itself."""
     page = f"<body><article>{LONG}{LONG}{piece}</article></body>"
-    assert content(page, use_whole_page=True) == content(page)
+    assert content(page, use_whole_page=True, tidy_article=True) == content(page)
 
 
 def test_an_article_in_a_box_named_breadcrumbs() -> None:
@@ -570,7 +584,7 @@ def test_an_article_in_a_box_named_breadcrumbs() -> None:
         f"<h1>Road closed</h1><p>{FIRST} Please use the <a href=/map>road of the "
         "north</a>.</p></div></body>"
     )
-    assert "old mill" in words(page, use_whole_page=True)
+    assert "old mill" in words(page, use_whole_page=True, tidy_article=True)
 
 
 def test_a_short_notice_keeps_its_documents() -> None:
@@ -578,7 +592,7 @@ def test_a_short_notice_keeps_its_documents() -> None:
     box = f"<div class=related-documents><h2>Documents</h2><ul>{files}</ul></div>"
     page = f"<body><article><p>{FIRST} {FIRST}</p>{box}</article></body>"
     assert "Annex number 5" in words(page)
-    assert words(page, use_whole_page=True) == words(page)
+    assert words(page, use_whole_page=True, tidy_article=True) == words(page)
 
 
 def test_a_short_article_with_a_pager_keeps_its_video() -> None:
@@ -608,7 +622,7 @@ def test_the_menu_of_a_restaurant() -> None:
     dishes = ("Soup of the day", "Grilled trout", "Apple cake", "Coffee")
     links = "".join(f"<li><a href=/{i}>{dish}</a>" for i, dish in enumerate(dishes))
     page = f"<body><h1>The Old Mill</h1><ul class=lunch-menu>{links}</ul></body>"
-    assert "Grilled trout" in words(page, use_whole_page=True)
+    assert "Grilled trout" in words(page, use_whole_page=True, tidy_article=True)
 
 
 @pytest.mark.parametrize(
@@ -631,7 +645,7 @@ def test_the_end_before_a_tracking_pixel() -> None:
     pixel = "<hr><p><img src=t.gif width=1 height=1></p>"
     page = f"<body><article><div>{LONG}{LONG}{pixel}</div></article></body>"
     assert "<hr" in content(page)
-    assert "<hr" not in content(page, use_whole_page=True, skip_junk_images=True)
+    assert "<hr" not in content(page, tidy_article=True, skip_junk_images=True)
 
 
 def test_an_article_is_never_left_empty() -> None:
@@ -664,5 +678,5 @@ def test_a_piece_of_a_menu_is_not_an_article() -> None:
 )
 def test_the_edges_of_hostile_pages(pieces: str) -> None:
     started = time.process_time()
-    content(f"<body>{SUMMARY}{pieces}</body>", use_whole_page=True)
+    content(f"<body>{SUMMARY}{pieces}</body>", use_whole_page=True, tidy_article=True)
     assert time.process_time() - started < 10

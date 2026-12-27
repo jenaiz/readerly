@@ -3,6 +3,26 @@
 The format is the one of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.0 - 2026-12-26
+
+By default the result is still the one of Readability.js.
+
+### Changed
+
+- `use_whole_page` does again only what it did in 0.3.0: if the page is not an article, or
+  what was found are its menus, you get the page without its menus. It does not change
+  articles any more. What it did to them since 0.3.1 is now in `tidy_article`.
+
+  **To get the same results as in 0.3.3, add `tidy_article=True`** where you have
+  `use_whole_page=True`.
+
+### Added
+
+- The option `tidy_article`. It finds all the text of a short article that is split in
+  boxes, and leaves out what is around an article: the links to other pages after a short
+  one, the links to skip a part of the page, the breadcrumbs, the boxes of breaking news
+  and what is left after the text.
+
 ## 0.3.3 - 2026-12-26
 
 By default the result is still the one of Readability.js.
